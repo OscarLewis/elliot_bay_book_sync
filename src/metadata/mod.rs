@@ -1,3 +1,4 @@
+pub(crate) mod editing;
 pub(crate) mod epub;
 pub(crate) mod extract_images;
 pub(crate) mod fetch_meta;
