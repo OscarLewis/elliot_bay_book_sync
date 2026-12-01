@@ -8,7 +8,7 @@ description = "A rust implementation of a certain ereader sync protocall"
 
 [dependencies]
 askama = { version = "0.16.1", features = ["serde_json"] }
-axum = "0.8.9"
+axum = { version = "0.8.9", features = ["macros"] }
 axum-htmx = "0.8.1"
 axum-test = "21.1.0"
 base64 = "0.23.1"
