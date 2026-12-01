@@ -252,3 +252,6 @@ async fn download(
     }
     Ok(response)
 }
+
+// TODO Add tests for OPDS routes that are equivilent to what KoReader uses.
+// Currently OPDS does not work.
