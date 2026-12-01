@@ -394,7 +394,7 @@ mod tests {
     #[ignore = "requires mongodb test server setup"]
     async fn test_library_sync_status_code(ctx: &mut AppTestContext) -> Result<(), AppError> {
         let test_base_url = "http://books.example.com/";
-        let token = "test-token-123";
+        let token = ctx.state.config.ebbooks_auth_key.clone();
 
         let mut state = ctx.state.clone();
         let mut config = (*state.config).clone();
@@ -516,7 +516,7 @@ mod tests {
         ctx: &mut AppTestContext,
     ) -> Result<(), AppError> {
         let test_base_url = "http://books.example.com/";
-        let token = "test-token-123";
+        let token = ctx.state.config.ebbooks_auth_key.clone();
 
         let mut state = ctx.state.clone();
         let mut config = (*state.config).clone();
@@ -662,7 +662,7 @@ mod tests {
         book.hardcover_id = Some(4083277);
 
         let test_base_url = "http://books.example.com/";
-        let token = "test-token-123";
+        let token = ctx.state.config.ebbooks_auth_key.clone();
 
         let mut state = ctx.state.clone();
         let mut config = (*state.config).clone();
@@ -786,7 +786,7 @@ mod tests {
         book.description = Some("Unchanged description".into());
 
         let test_base_url = "http://books.example.com/";
-        let token = "test-token-123";
+        let token = ctx.state.config.ebbooks_auth_key.clone();
 
         let mut state = ctx.state.clone();
         let mut config = (*state.config).clone();

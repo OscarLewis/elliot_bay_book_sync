@@ -80,7 +80,7 @@ mod tests {
         ctx: &mut AppTestContext,
     ) -> Result<(), Box<dyn std::error::Error>> {
         let test_base_url = "https://books.example.com/";
-        let token = "test-token-123";
+        let token = ctx.state.config.ebbooks_auth_key.clone();
 
         let mut state = ctx.state.clone();
         let mut config = (*state.config).clone();

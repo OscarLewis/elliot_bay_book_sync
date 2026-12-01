@@ -8,12 +8,13 @@
     "hits": [
       {
         "document": {
-          "activities_count": 67,
+          "activities_count": 84,
           "alternative_titles": [
-            "Absolute Martian Manhunter - Bd. 1: Wahrheit gegen Wahn",
             "Absolute Martian Manhunter, Vol. 1: Martian Vision",
+            "Absolute Martian Manhunter",
             "Absolute Caçador de Marte, Vol. 1",
             "Absolute Martian Manhunter Tome 1",
+            "Absolute Martian Manhunter - Bd. 1: Wahrheit gegen Wahn",
             "Absolute Martian Manhunter, Vol. 1"
           ],
           "author_names": [
@@ -44,12 +45,9 @@
                 "slug": "deniz-camp"
               },
               "contribution": "Author",
-              "contributor_role_blurb": null,
+              "contributor_role_blurb": "The author of a written work.",
               "contributor_role_id": 1,
               "contributor_role_name": "Author",
-              "contributor_specialization_blurb": null,
-              "contributor_specialization_id": null,
-              "contributor_specialization_name": null,
               "primary": true
             },
             {
@@ -60,39 +58,40 @@
                 "slug": "javier-rodriguez"
               },
               "contribution": "Illustrator",
-              "contributor_role_blurb": null,
-              "contributor_role_id": null,
-              "contributor_role_name": null,
-              "contributor_specialization_blurb": null,
-              "contributor_specialization_id": null,
-              "contributor_specialization_name": null,
+              "contributor_role_blurb": "Creates illustrations that accompany or interpret written content.",
+              "contributor_role_id": 70,
+              "contributor_role_name": "Illustrator",
               "primary": false
             }
           ],
           "cover_color": "Beige",
           "description": "Brought into the Absolute Universe by Deniz Camp and Javier Rodríguez, Absolute Martian Manhunter reinvents the Justice League's resident Martian from top to bottom, taking him on a mind-bending, psychedelic journey that transcends dimensions.\n\nAn astonishing new version of DC's iconic characters is here! In the Absolute Universe, familiar heroes have been reinvented from the ground up with origin stories that completely reshape both their abilities and their circumstances but maintain the core characteristics than fans have known and loved for decades!\n\nFBI Agent John Jones has a problem. His brain has been infected by an alien consciousness calling itself \"the Martian,\" and its perception of reality is utterly incomprehensible to the human psyche. Now he must navigate this new status quo, all while balancing the deeply grounded and important duties of his day job! Deniz Camp and Javier Rodriguez take the Martian Manhunter into the Absolute Universe on a mind-bending, psychedelic trip!\n\n<b>Collects Absolute Martian Manhunter #1-6.</b>",
           "featured_series": {
-            "details": "1",
+            "collection": true,
+            "details": "1-6",
             "featured": true,
-            "id": 870006,
+            "id": 916568,
             "position": 1.0,
             "series": {
-              "books_count": 1,
-              "id": 297632,
-              "name": "Absolute Martian Manhunter",
-              "primary_books_count": 1,
-              "slug": "absolute-martian-manhunter"
+              "books_count": 13,
+              "id": 211690,
+              "name": "Absolute Martian Manhunter (2025) (Single Issues)",
+              "primary_books_count": 7,
+              "slug": "absolute-martian-manhunter-2025-single-issues"
             },
             "unreleased": false
           },
           "featured_series_position": 1.0,
           "genres": [
-            "Aliens",
+            "Science Fiction",
             "Young Adult",
             "Comics & Graphic Novels",
             "Comics",
-            "Science Fiction",
-            "Fantasy"
+            "Fantasy",
+            "Psychological thriller",
+            "Superheroes",
+            "Aliens",
+            "Action"
           ],
           "has_audiobook": false,
           "has_ebook": true,
@@ -106,51 +105,62 @@
             "width": 325
           },
           "isbns": [
+            "1799505219",
+            "9781799505211",
+            "9791221962536",
+            "6555169680",
+            "9786555169683",
+            "9791026853794",
             "375692890X",
             "9783756928903",
             "1799511693",
             "9781799511694",
-            "6555169680",
-            "9786555169683",
-            "1799505219",
-            "9781799505211",
-            "9791026853794"
+            "1799505200",
+            "9781799505204"
           ],
-          "lists_count": 19,
-          "moods": [],
+          "lists_count": 27,
+          "moods": [
+            "dark",
+            "tense",
+            "challenging",
+            "Surreal",
+            "emotional",
+            "Mind-Bending",
+            "mysterious",
+            "reflective"
+          ],
           "pages": 160,
           "prompts_count": 0,
-          "rating": 4.078125,
-          "ratings_count": 32,
+          "rating": 4.113636363636363,
+          "ratings_count": 44,
           "release_date": "2025-11-18",
           "release_year": 2025,
-          "reviews_count": 6,
+          "reviews_count": 10,
           "series_ids": [
-            258587,
-            297632
+            297632,
+            217832,
+            211690
           ],
           "series_names": [
             "Absolute Martian Manhunter (2025)",
-            "Absolute Martian Manhunter"
+            "Absolute Universe (Collected Edition)",
+            "Absolute Martian Manhunter (2025) (Single Issues)"
           ],
           "slug": "absolute-martian-manhunter-vol-1",
           "subtitle": "Martian Vision",
-          "tags": [],
+          "tags": [
+            "Unloveable Characters",
+            "A mix driven",
+            "Diverse Characters",
+            "Weak Character Development",
+            "Strong Character Development"
+          ],
           "title": "Absolute Martian Manhunter, Vol. 1: Martian Vision",
-          "users_count": 58,
-          "users_read_count": 43
+          "users_count": 90,
+          "users_read_count": 61
         },
         "highlight": {
           "alternative_titles": [
-            {
-              "matched_tokens": [
-                "Absolute",
-                "Martian",
-                "Manhunter",
-                "1"
-              ],
-              "snippet": "<mark>Absolute</mark> <mark>Martian</mark> <mark>Manhunter</mark> - Bd. <mark>1</mark>: Wahrheit gegen Wahn"
-            },
             {
               "matched_tokens": [
                 "Absolute",
@@ -162,6 +172,14 @@
                 "Vision"
               ],
               "snippet": "<mark>Absolute</mark> <mark>Martian</mark> <mark>Manhunter</mark>, <mark>Vol</mark>. <mark>1</mark>: <mark>Martian</mark> <mark>Vision</mark>"
+            },
+            {
+              "matched_tokens": [
+                "Absolute",
+                "Martian",
+                "Manhunter"
+              ],
+              "snippet": "<mark>Absolute</mark> <mark>Martian</mark> <mark>Manhunter</mark>"
             },
             {
               "matched_tokens": [
@@ -179,6 +197,15 @@
                 "1"
               ],
               "snippet": "<mark>Absolute</mark> <mark>Martian</mark> <mark>Manhunter</mark> Tome <mark>1</mark>"
+            },
+            {
+              "matched_tokens": [
+                "Absolute",
+                "Martian",
+                "Manhunter",
+                "1"
+              ],
+              "snippet": "<mark>Absolute</mark> <mark>Martian</mark> <mark>Manhunter</mark> - Bd. <mark>1</mark>: Wahrheit gegen Wahn"
             },
             {
               "matched_tokens": [
@@ -215,11 +242,17 @@
             },
             {
               "matched_tokens": [
+                "Absolute"
+              ],
+              "snippet": "<mark>Absolute</mark> Universe (Collected Edition)"
+            },
+            {
+              "matched_tokens": [
                 "Absolute",
                 "Martian",
                 "Manhunter"
               ],
-              "snippet": "<mark>Absolute</mark> <mark>Martian</mark> <mark>Manhunter</mark>"
+              "snippet": "<mark>Absolute</mark> <mark>Martian</mark> <mark>Manhunter</mark> (2025) (Single Issues)"
             }
           ],
           "title": {
@@ -252,11 +285,11 @@
           {
             "field": "alternative_titles",
             "indices": [
-              1,
-              4,
               0,
+              5,
               3,
-              2
+              4,
+              1
             ],
             "matched_tokens": [
               [
@@ -289,23 +322,24 @@
               ],
               [
                 "Absolute",
-                "Vol",
-                "1"
+                "Martian",
+                "Manhunter"
               ]
             ],
             "snippets": [
               "<mark>Absolute</mark> <mark>Martian</mark> <mark>Manhunter</mark>, <mark>Vol</mark>. <mark>1</mark>: <mark>Martian</mark> <mark>Vision</mark>",
               "<mark>Absolute</mark> <mark>Martian</mark> <mark>Manhunter</mark>, <mark>Vol</mark>. <mark>1</mark>",
-              "<mark>Absolute</mark> <mark>Martian</mark> <mark>Manhunter</mark> - Bd. <mark>1</mark>: Wahrheit gegen Wahn",
               "<mark>Absolute</mark> <mark>Martian</mark> <mark>Manhunter</mark> Tome <mark>1</mark>",
-              "<mark>Absolute</mark> Caçador de Marte, <mark>Vol</mark>. <mark>1</mark>"
+              "<mark>Absolute</mark> <mark>Martian</mark> <mark>Manhunter</mark> - Bd. <mark>1</mark>: Wahrheit gegen Wahn",
+              "<mark>Absolute</mark> <mark>Martian</mark> <mark>Manhunter</mark>"
             ]
           },
           {
             "field": "series_names",
             "indices": [
-              1,
-              0
+              0,
+              2,
+              1
             ],
             "matched_tokens": [
               [
@@ -317,11 +351,15 @@
                 "Absolute",
                 "Martian",
                 "Manhunter"
+              ],
+              [
+                "Absolute"
               ]
             ],
             "snippets": [
-              "<mark>Absolute</mark> <mark>Martian</mark> <mark>Manhunter</mark>",
-              "<mark>Absolute</mark> <mark>Martian</mark> <mark>Manhunter</mark> (2025)"
+              "<mark>Absolute</mark> <mark>Martian</mark> <mark>Manhunter</mark> (2025)",
+              "<mark>Absolute</mark> <mark>Martian</mark> <mark>Manhunter</mark> (2025) (Single Issues)",
+              "<mark>Absolute</mark> Universe (Collected Edition)"
             ]
           },
           {
@@ -352,7 +390,7 @@
         }
       }
     ],
-    "out_of": 2595105,
+    "out_of": 2718946,
     "page": 1,
     "request_params": {
       "collection_name": "Book_production_1760914612",
@@ -361,6 +399,6 @@
       "q": "Absolute Martian Manhunter Vol. 1_ Martian Vision - Deniz Camp"
     },
     "search_cutoff": false,
-    "search_time_ms": 7
+    "search_time_ms": 8
   }
 }

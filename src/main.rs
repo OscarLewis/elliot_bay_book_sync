@@ -497,7 +497,10 @@ pub mod test_helpers {
     use crate::error::AppError;
     // adjust to actual module path
     use crate::{AppState, app, config::AppConfig};
-    use axum::Router;
+    use axum::body::Body;
+    use axum::http::Request;
+    use axum::middleware::Next;
+    use axum::{Router, middleware};
     use axum_test::TestServer;
     use dotenvy::dotenv;
     use std::env;
@@ -577,10 +580,23 @@ pub mod test_helpers {
 
     /// Helper utility to bootstrap a `TestServer` instance for integration testing.
     pub fn setup_test_app(state: AppState) -> TestServer {
-        let router = Router::new().merge(app(state));
+        let router = app(state).layer(middleware::from_fn(
+            |mut req: Request<Body>, next: Next| async move {
+                // Satisfies SmartIpKeyExtractor in the governor layer
+                req.headers_mut()
+                    .insert("x-forwarded-for", "127.0.0.1".parse().unwrap());
+                // Satisfies auth::require_admin
+                // TODO move this to a more specific test helper that only applies to admin routes, so we don't accidentally bypass auth in other tests.
+                req.headers_mut().insert(
+                    "authorization",
+                    format!("Bearer {TEST_ADMIN_KEY}").parse().unwrap(),
+                );
+                next.run(req).await
+            },
+        ));
+
         TestServer::new(router)
     }
-
     pub fn write_minimal_epub(path: &Path, title: &str) -> Result<(), AppError> {
         let mut zip = ZipWriter::new(File::create(path)?);
 
