@@ -113,10 +113,11 @@ async fn index_handler() -> Result<Html<String>, AppError> {
 /// Constructs the main application `Router` and registers API routes with shared state
 pub fn app(state: AppState) -> Router {
     // Heavy routes: scanning the library, generating images, and hitting the Hardcover API
+    // Heavy routes: library scans, image generation, Hardcover API calls
     let gov = Arc::new(
         GovernorConfigBuilder::default()
-            .per_second(5) // refill: 1 request every 5s per IP
-            .burst_size(40) // allow a short burst of 40 requests per IP
+            .per_second(2) // refill: 1 request every 2s per IP (~30/min sustained)
+            .burst_size(20) // short burst of 20 per IP, then throttled to the refill rate
             .key_extractor(SmartIpKeyExtractor)
             .finish()
             .expect("valid governor config"),
@@ -130,6 +131,8 @@ pub fn app(state: AppState) -> Router {
             limiter.retain_recent();
         }
     });
+
+    // TODO add a robust metadata editing solution here, so that we can eventually add a UI to fix mis-matched metadata.
 
     let admin = Router::new()
         .route("/scan", post(scan_handler))
@@ -154,8 +157,9 @@ pub fn app(state: AppState) -> Router {
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
             sync_auth_middleware,
-        ))
-        .layer(GovernorLayer::new(gov));
+        ));
+    // TODO test changes here
+    // .layer(GovernorLayer::new(gov));
 
     Router::new()
         .route("/", get(index_handler))
@@ -360,6 +364,7 @@ pub(crate) fn resolve_base_url(headers: &HeaderMap, config_external_url: Option<
 pub async fn refresh_metadata_handler(
     State(state): State<AppState>,
 ) -> Result<StatusCode, AppError> {
+    // TODO bug here where this occasionally resets the metadata of all books before fetching new metadata, causing on-device download status to be lost.
     // Filter through set of all books for those with has_metadata = False
     let books_needing_metadata = state.mongodb.books.find_books_needing_metadata().await?;
 
