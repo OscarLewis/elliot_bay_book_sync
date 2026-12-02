@@ -8,7 +8,10 @@ use crate::{
     database::MongoDatabase,
     error::AppError,
     library::book::Book,
-    metadata::{search_metadata_handler::search_hc_for_book_handler, update_meta::update_metadata},
+    metadata::{
+        editing::editing_routes, search_metadata_handler::search_hc_for_book_handler,
+        update_meta::update_metadata,
+    },
     scan::scanner::{ScanResponse, run_library_scan},
     scss::compile_scss,
 };
@@ -144,6 +147,7 @@ pub fn app(state: AppState) -> Router {
             post(refresh_single_book_metadata_handler),
         )
         .route("/metadata/search", post(search_hc_for_book_handler))
+        .merge(editing_routes(state.clone()))
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
             auth::require_admin,

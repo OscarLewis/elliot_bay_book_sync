@@ -3,13 +3,17 @@
 pub(crate) mod edit_patch;
 pub(crate) mod reconcile_metadata_with_slug;
 
-use crate::{AppState, error::AppError, metadata::editing::edit_patch::Patch};
+use crate::{
+    AppState,
+    error::AppError,
+    metadata::editing::{edit_patch::Patch, reconcile_metadata_with_slug::reconcile_book_with_hc},
+};
 use axum::{
     Json, Router,
     extract::{self},
     http::StatusCode,
     response::{IntoResponse, Response},
-    routing::patch,
+    routing::{patch, post},
 };
 use mongodb::bson::{Bson, DateTime, Document, doc, oid::ObjectId};
 
@@ -18,6 +22,7 @@ use serde::{Deserialize, Deserializer};
 pub fn editing_routes(state: AppState) -> Router<AppState> {
     Router::new()
         .route("/books/{id}/metadata", patch(edit_metadata_handler))
+        .route("/books/{id}/reconcile", post(reconcile_book_with_hc))
         .with_state(state)
 }
 
