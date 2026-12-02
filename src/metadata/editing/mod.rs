@@ -2,27 +2,39 @@
 ///
 pub(crate) mod edit_patch;
 pub(crate) mod reconcile_metadata_with_slug;
+pub(crate) mod replace_cover_img;
 
 use crate::{
     AppState,
     error::AppError,
-    metadata::editing::{edit_patch::Patch, reconcile_metadata_with_slug::reconcile_book_with_hc},
+    metadata::editing::{
+        edit_patch::Patch, reconcile_metadata_with_slug::reconcile_book_with_hc,
+        replace_cover_img::upload_cover_img_handler,
+    },
 };
 use axum::{
     Json, Router,
-    extract::{self},
+    extract::{self, DefaultBodyLimit},
     http::StatusCode,
     response::{IntoResponse, Response},
     routing::{patch, post},
 };
-use mongodb::bson::{Bson, DateTime, Document, doc, oid::ObjectId};
+use mongodb::bson::{DateTime, Document, doc, oid::ObjectId};
+use serde::Deserialize;
 
-use serde::{Deserialize, Deserializer};
-
-pub fn editing_routes(state: AppState) -> Router<AppState> {
+pub(crate) fn editing_routes(state: AppState) -> Router<AppState> {
     Router::new()
         .route("/books/{id}/metadata", patch(edit_metadata_handler))
         .route("/books/{id}/reconcile", post(reconcile_book_with_hc))
+        .merge(img_upload_routes(state.clone()))
+        .with_state(state)
+}
+
+pub(crate) fn img_upload_routes(state: AppState) -> Router<AppState> {
+    Router::new()
+        .route("/books/{id}/cover/upload", post(upload_cover_img_handler))
+        // axum's default body limit is 2 MB; raise it for cover images.
+        .layer(DefaultBodyLimit::max(10 * 1024 * 1024))
         .with_state(state)
 }
 

@@ -1,21 +1,12 @@
-use crate::{
-    AppState,
-    error::AppError,
-    metadata::{
-        self, editing::edit_patch::Patch, epub::parse::parse_metadata_ebook,
-        hardcover::graphql::book_by_pk_query,
-    },
-};
+use crate::{AppState, error::AppError, metadata::hardcover::graphql::book_by_pk_query};
 use axum::{
-    Json, Router,
     extract::{self},
     http::StatusCode,
     response::{IntoResponse, Response},
-    routing::patch,
 };
 use chrono::Utc;
-use mongodb::bson::{Bson, DateTime, Document, doc, oid::ObjectId};
-use serde::{Deserialize, Deserializer};
+use mongodb::bson::{doc, oid::ObjectId};
+use serde::Deserialize;
 use tracing::debug;
 
 #[derive(Debug, Default, Deserialize)]

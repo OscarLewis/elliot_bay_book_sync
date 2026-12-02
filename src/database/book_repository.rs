@@ -289,6 +289,28 @@ impl BookRepository {
             .count_documents(doc! { "has_metadata": false })
             .await?)
     }
+
+    /// Points the book at a freshly written cover image and bumps `modified_at`.
+    ///
+    /// Uses `$set` on just these fields, so concurrent edits to other fields
+    /// aren't clobbered the way a full `replace_one` would.
+    pub async fn set_image(&self, id: ObjectId, image_path: &str) -> Result<bool, AppError> {
+        let result = self
+            .collection
+            .update_one(
+                doc! { "_id": id },
+                doc! {
+                    "$set": {
+                        "image_path": image_path,
+                        "has_image": true,
+                        "modified_at": bson::DateTime::now(),
+                    }
+                },
+            )
+            .await?;
+
+        Ok(result.matched_count == 1)
+    }
 }
 
 #[cfg(test)]
