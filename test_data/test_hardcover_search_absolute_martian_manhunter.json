@@ -390,7 +390,7 @@
         }
       }
     ],
-    "out_of": 2718946,
+    "out_of": 2719001,
     "page": 1,
     "request_params": {
       "collection_name": "Book_production_1760914612",
@@ -399,6 +399,6 @@
       "q": "Absolute Martian Manhunter Vol. 1_ Martian Vision - Deniz Camp"
     },
     "search_cutoff": false,
-    "search_time_ms": 8
+    "search_time_ms": 7
   }
 }

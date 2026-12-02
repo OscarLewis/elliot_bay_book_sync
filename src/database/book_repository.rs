@@ -1,4 +1,4 @@
-use crate::{error::AppError, library::book::Book};
+use crate::{error::AppError, library::book::Book, metadata::editing::BookMetadataUpdate};
 use futures_util::stream::TryStreamExt;
 use mongodb::{
     Collection, Database, IndexModel,
@@ -220,6 +220,19 @@ impl BookRepository {
         let result = self
             .collection
             .update_one(doc! { "_id": id }, update)
+            .await?;
+
+        Ok(result.matched_count == 1)
+    }
+
+    pub async fn update_metadata(
+        &self,
+        id: ObjectId,
+        update: BookMetadataUpdate,
+    ) -> Result<bool, AppError> {
+        let result = self
+            .collection
+            .update_one(doc! { "_id": id }, update.into_mongo_update())
             .await?;
 
         Ok(result.matched_count == 1)

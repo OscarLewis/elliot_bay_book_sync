@@ -2,16 +2,16 @@ use crate::{
     error::AppError,
     metadata::{epub::parse::EpubDiskMetadata, search_books_query},
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use tracing::debug;
 
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Clone, Serialize)]
 pub struct FeaturedSeriesInfo {
     pub position: Option<f64>,
     pub series: Option<SeriesDetails>,
 }
 
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Clone, Serialize)]
 pub struct SeriesDetails {
     pub id: Option<i64>,
     pub name: Option<String>,
@@ -19,7 +19,7 @@ pub struct SeriesDetails {
     pub books_count: Option<i64>,
 }
 
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Clone, Serialize)]
 pub struct BookImage {
     pub url: Option<String>,
     pub width: Option<u32>,
@@ -27,7 +27,7 @@ pub struct BookImage {
     pub id: Option<u64>,
 }
 
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Clone, Serialize)]
 pub struct IntermediateBookSearchResult {
     #[serde(deserialize_with = "deserialize_id")]
     pub id: u64,
