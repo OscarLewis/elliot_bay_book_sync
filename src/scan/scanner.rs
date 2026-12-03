@@ -102,6 +102,9 @@ pub(crate) async fn run_library_scan(
 
     // TODO take in an ObjectId for a mongodb.scans instead of a string for scan_document_id
 
+    // TODO This resets downloads on device as it resets books on update
+    // 2026-12-02T05:54:01.475009Z  INFO ebbooks::scan::scanner: No new books to insert; library is up to date skipped_count=0 updated_count=25
+
     // Execute scan directly
     let scan_result: Result<(usize, usize, usize), AppError> =
         match scan_library(&library_path).await {
