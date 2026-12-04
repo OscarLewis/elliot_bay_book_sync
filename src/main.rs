@@ -1,5 +1,6 @@
 use crate::{
     api::{
+        book_info::book_info_handler,
         images::image_handler_with_quality,
         init_resources::{Resources, patch_kobo_resources},
         middleware::sync_auth_middleware,
@@ -41,6 +42,7 @@ pub mod api;
 pub mod auth;
 pub(crate) mod config;
 pub(crate) mod database;
+pub mod device;
 pub(crate) mod directories;
 pub mod error;
 pub mod library;
@@ -160,6 +162,7 @@ pub fn app(state: AppState) -> Router {
             "/metadata/refresh/{book_doc_id}",
             post(refresh_single_book_metadata_handler),
         )
+        .route("/books/{book_id}", get(book_info_handler))
         .route("/metadata/search", post(search_hc_for_book_handler))
         // TODO add a robust metadata editing solution here, so that we can eventually add a UI to fix mis-matched metadata.
         // PATCH /books/{id}/metadata

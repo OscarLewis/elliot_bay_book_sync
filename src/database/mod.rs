@@ -1,7 +1,9 @@
 mod book_repository;
+mod device_repository;
 mod scan_repository;
 mod sync_repository;
 pub use book_repository::BookRepository;
+pub use device_repository::DeviceRepository;
 pub use scan_repository::ScanRepository;
 pub mod bson_chrono_datetime;
 pub mod bson_jiff_datatime;
@@ -15,6 +17,7 @@ pub struct MongoDatabase {
     pub books: BookRepository,
     pub scans: ScanRepository,
     pub syncs: SyncRepository,
+    pub devices: DeviceRepository,
 }
 
 impl MongoDatabase {
@@ -26,6 +29,7 @@ impl MongoDatabase {
             books: BookRepository::new(&db).await?,
             scans: ScanRepository::new(&db).await?,
             syncs: SyncRepository::new(&db).await?,
+            devices: DeviceRepository::new(&db).await?,
             db,
         })
     }
