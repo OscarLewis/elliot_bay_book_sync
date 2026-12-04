@@ -1,9 +1,11 @@
 use axum::{Json, extract};
 use mongodb::bson::oid::ObjectId;
 use serde::{Deserialize, Serialize};
-
 mod registration;
+mod subscriptions;
 pub(crate) use registration::register_device_handler;
+pub(crate) use subscriptions::subscribe_book_handler;
+pub(crate) use subscriptions::unsubscribe_book_handler;
 
 use crate::{AppState, error::AppError};
 
@@ -25,6 +27,8 @@ pub struct Device {
     pub name: String,
     pub sync_key: String,
     pub device_type: Option<DeviceType>,
+    #[serde(default)]
+    pub subscribed_books: Vec<ObjectId>,
 }
 
 fn serialize_object_id<S>(id: &Option<ObjectId>, serializer: S) -> Result<S::Ok, S::Error>

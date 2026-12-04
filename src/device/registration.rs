@@ -27,6 +27,7 @@ pub async fn register_device_handler(
         name: request.name,
         sync_key: hex::encode(key),
         device_type: Some(request.device_type),
+        subscribed_books: vec![],
     };
 
     state.mongodb.devices.insert(&mut device).await?;

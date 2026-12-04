@@ -7,7 +7,9 @@ use crate::{
     },
     config::AppConfig,
     database::MongoDatabase,
-    device::{get_devices, register_device_handler},
+    device::{
+        get_devices, register_device_handler, subscribe_book_handler, unsubscribe_book_handler,
+    },
     error::AppError,
     library::book::Book,
     metadata::{
@@ -24,7 +26,7 @@ use axum::{
     http::{self, HeaderMap},
     middleware,
     response::Html,
-    routing::{get, post},
+    routing::{delete, get, post},
 };
 use dotenvy::dotenv;
 use mongodb::bson::{doc, oid::ObjectId};
@@ -166,6 +168,10 @@ pub fn app(state: AppState) -> Router {
         .route("/books/{book_id}", get(book_info_handler))
         .route("/metadata/search", post(search_hc_for_book_handler))
         .route("/device/register", post(register_device_handler))
+        .route(
+            "/device/{id}/subscriptions",
+            post(subscribe_book_handler).delete(unsubscribe_book_handler),
+        )
         .route("/devices", get(get_devices))
         // TODO add a robust metadata editing solution here, so that we can eventually add a UI to fix mis-matched metadata.
         // PATCH /books/{id}/metadata

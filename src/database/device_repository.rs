@@ -83,4 +83,46 @@ impl DeviceRepository {
     pub async fn count_all(&self) -> Result<u64, AppError> {
         Ok(self.collection.count_documents(doc! {}).await?)
     }
+
+    pub async fn subscribe_to_book(
+        &self,
+        device_id: ObjectId,
+        book_id: ObjectId,
+    ) -> Result<bool, AppError> {
+        let result = self
+            .collection
+            .update_one(
+                doc! { "_id": device_id },
+                doc! { "$addToSet": { "subscribed_books": book_id } },
+            )
+            .await?;
+
+        Ok(result.matched_count == 1)
+    }
+
+    pub async fn unsubscribe_from_book(
+        &self,
+        device_id: ObjectId,
+        book_id: ObjectId,
+    ) -> Result<bool, AppError> {
+        let result = self
+            .collection
+            .update_one(
+                doc! { "_id": device_id },
+                doc! { "$pull": { "subscribed_books": book_id } },
+            )
+            .await?;
+
+        Ok(result.matched_count == 1)
+    }
+
+    pub async fn fetch_subscribed_book_ids(
+        &self,
+        device_id: ObjectId,
+    ) -> Result<Option<Vec<ObjectId>>, AppError> {
+        Ok(self
+            .find_by_id(device_id)
+            .await?
+            .map(|device| device.subscribed_books))
+    }
 }
