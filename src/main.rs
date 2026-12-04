@@ -18,7 +18,7 @@ use crate::{
 use askama::Template;
 use axum::{
     Json, Router,
-    extract::{Query, State},
+    extract::{self, Query, State},
     http::{self, HeaderMap},
     middleware,
     response::Html,
@@ -60,7 +60,6 @@ pub struct AppState {
     pub config: Arc<AppConfig>,
     pub req_client: reqwest::Client,
     pub mongodb: Arc<MongoDatabase>,
-
     pub hardcover_api_token: Option<String>,
     pub kobo_resources: Arc<Mutex<Resources>>,
     pub patched_resources: Arc<Mutex<Resources>>,
@@ -113,6 +112,22 @@ async fn index_handler() -> Result<Html<String>, AppError> {
     Ok(Html(html))
 }
 
+#[derive(Serialize)]
+struct HealthCheckResponse {
+    status: String,
+    external_url: String,
+}
+
+#[axum::debug_handler]
+async fn health_check_handler(
+    extract::State(state): extract::State<AppState>,
+) -> Result<Json<HealthCheckResponse>, AppError> {
+    Ok(Json(HealthCheckResponse {
+        status: "ok".to_string(),
+        external_url: state.config.base_url.clone(),
+    }))
+}
+
 /// Constructs the main application `Router` and registers API routes with shared state
 pub fn app(state: AppState) -> Router {
     // Heavy routes: scanning the library, generating images, and hitting the Hardcover API
@@ -135,18 +150,21 @@ pub fn app(state: AppState) -> Router {
         }
     });
 
-    // TODO add a robust metadata editing solution here, so that we can eventually add a UI to fix mis-matched metadata.
-
     let admin = Router::new()
         .route("/scan", post(scan_handler))
         .route("/library/info", get(library_info_handler))
         .route("/library/list", get(library_list_handler))
         .route("/metadata/refresh", post(refresh_metadata_handler))
+        .route("/health", get(health_check_handler))
         .route(
             "/metadata/refresh/{book_doc_id}",
             post(refresh_single_book_metadata_handler),
         )
         .route("/metadata/search", post(search_hc_for_book_handler))
+        // TODO add a robust metadata editing solution here, so that we can eventually add a UI to fix mis-matched metadata.
+        // PATCH /books/{id}/metadata
+        // POST  /books/{id}/reconcile
+        // POST  /books/{id}/cover/upload
         .merge(editing_routes(state.clone()))
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
