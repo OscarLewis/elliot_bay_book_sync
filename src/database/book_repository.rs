@@ -1,4 +1,5 @@
 use crate::{error::AppError, library::book::Book, metadata::editing::BookMetadataUpdate};
+use chrono::{DateTime, Utc};
 use futures_util::stream::TryStreamExt;
 use mongodb::{
     Collection, Database, IndexModel,
@@ -88,6 +89,23 @@ impl BookRepository {
     pub async fn delete(&self, id: ObjectId) -> Result<bool, AppError> {
         let result = self.collection.delete_one(doc! { "_id": id }).await?;
         Ok(result.deleted_count == 1)
+    }
+
+    pub async fn update_file_info(
+        &self,
+        id: ObjectId,
+        size_kb: u64,
+        file_modified_at: DateTime<Utc>,
+    ) -> Result<bool, AppError> {
+        let result = self.collection.update_one(
+        doc! { "_id": id },
+        doc! { "$set": {
+            "size_kb": size_kb as i64,
+            "file_modified_at": bson::DateTime::from_millis(file_modified_at.timestamp_millis()),
+            "has_metadata": false,   // triggers re-fetch only for genuinely changed files
+        }},
+    ).await?;
+        Ok(result.matched_count == 1)
     }
 
     /// Inserts multiple `Book` documents into the database in a single batch request.

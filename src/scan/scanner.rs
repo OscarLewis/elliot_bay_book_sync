@@ -106,71 +106,71 @@ pub(crate) async fn run_library_scan(
     // 2026-12-02T05:54:01.475009Z  INFO ebbooks::scan::scanner: No new books to insert; library is up to date skipped_count=0 updated_count=25
 
     // Execute scan directly
-    let scan_result: Result<(usize, usize, usize), AppError> =
-        match scan_library(&library_path).await {
-            Ok(book_list) => {
-                let mut new_books = Vec::new();
-                let mut updated_books: Vec<(ObjectId, Book)> = Vec::new();
-                let mut skipped_books: Vec<(ObjectId, Book)> = Vec::new();
+    let scan_result: Result<(usize, usize, usize), AppError> = match scan_library(&library_path)
+        .await
+    {
+        Ok(book_list) => {
+            let mut new_books = Vec::new();
+            let mut updated_books: Vec<(ObjectId, u64, DateTime<Utc>)> = Vec::new();
+            let mut skipped_books: Vec<(ObjectId, Book)> = Vec::new();
 
-                for book in book_list {
-                    let book_path_str = book
-                        .path
-                        .to_str()
-                        .ok_or_else(|| AppError::InvalidPath("Invalid book path".into()))?;
+            for book in book_list {
+                let book_path_str = book
+                    .path
+                    .to_str()
+                    .ok_or_else(|| AppError::InvalidPath("Invalid book path".into()))?;
 
-                    match mongodb.books.find_by_path(book_path_str).await {
-                        Ok(Some((existing_id, existing_book))) => {
-                            if existing_book.size_kb != book.size_kb
-                                || existing_book.modified_at != book.modified_at
-                            {
-                                let mut book = book;
-                                book.has_metadata = false;
+                match mongodb.books.find_by_path(book_path_str).await {
+                    Ok(Some((existing_id, existing_book))) => {
+                        let changed = existing_book.size_kb != book.size_kb
+                            || existing_book.file_modified_at.timestamp_millis()
+                                != book.file_modified_at.timestamp_millis();
 
-                                updated_books.push((existing_id, book));
-                            } else {
-                                skipped_books.push((existing_id, book));
-                            }
-                        }
-                        Ok(None) => new_books.push(book),
-                        Err(err) => {
-                            error!(?err, path = ?book.path, "Failed to check path index");
+                        if changed {
+                            updated_books.push((existing_id, book.size_kb, book.file_modified_at));
+                        } else {
+                            skipped_books.push((existing_id, book));
                         }
                     }
+                    Ok(None) => new_books.push(book),
+                    Err(err) => {
+                        error!(?err, path = ?book.path, "Failed to check path index");
+                    }
                 }
+            }
 
-                let added_count = new_books.len();
-                let skipped_count = skipped_books.len();
-                let updated_count = updated_books.len();
+            let added_count = new_books.len();
+            let skipped_count = skipped_books.len();
+            let updated_count = updated_books.len();
 
-                for (id, book) in updated_books {
-                    mongodb.books.update_diff(id, &book).await?;
-                }
+            for (id, size_kb, mtime) in updated_books {
+                mongodb.books.update_file_info(id, size_kb, mtime).await?;
+            }
 
-                let batch_res = if !new_books.is_empty() {
-                    mongodb.books.insert_many(&mut new_books).await.map(|ids| {
-                        info!(
-                            added_count = ids.len(),
-                            "Successfully batch-persisted new books to MongoDB"
-                        );
-
-                        ids.into_iter()
-                            .map(|id| id.to_hex())
-                            .collect::<Vec<String>>()
-                    })
-                } else {
+            let batch_res = if !new_books.is_empty() {
+                mongodb.books.insert_many(&mut new_books).await.map(|ids| {
                     info!(
-                        skipped_count,
-                        updated_count, "No new books to insert; library is up to date"
+                        added_count = ids.len(),
+                        "Successfully batch-persisted new books to MongoDB"
                     );
 
-                    Ok(Vec::new())
-                };
+                    ids.into_iter()
+                        .map(|id| id.to_hex())
+                        .collect::<Vec<String>>()
+                })
+            } else {
+                info!(
+                    skipped_count,
+                    updated_count, "No new books to insert; library is up to date"
+                );
 
-                batch_res.map(|_| (added_count, skipped_count, updated_count))
-            }
-            Err(err) => Err(err),
-        };
+                Ok(Vec::new())
+            };
+
+            batch_res.map(|_| (added_count, skipped_count, updated_count))
+        }
+        Err(err) => Err(err),
+    };
 
     // Persist outcome
     match scan_result {
