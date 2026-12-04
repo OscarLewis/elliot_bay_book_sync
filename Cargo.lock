@@ -1193,6 +1193,7 @@ dependencies = [
  "futures-util",
  "graphql_client",
  "grass",
+ "hex",
  "image",
  "jiff",
  "log",

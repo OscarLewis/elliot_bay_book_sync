@@ -48,6 +48,7 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 url = "2.5.8"
 uuid = { version = "1.26.1", features = ["serde", "v3", "v4", "v7"] }
 zip = "8.6.0"
+hex = "0.4.3"
 
 [package.metadata.generate-rpm]
 assets = [

@@ -1,19 +1,46 @@
+use axum::{Json, extract};
 use mongodb::bson::oid::ObjectId;
 use serde::{Deserialize, Serialize};
 
 mod registration;
+pub(crate) use registration::register_device_handler;
+
+use crate::{AppState, error::AppError};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum DeviceType {
-    KOBO,
-    KINDLE,
+    Kobo,
+    Kindle,
 }
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct Device {
-    #[serde(rename = "_id", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "_id",
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "serialize_object_id"
+    )]
     pub id: Option<ObjectId>,
     pub name: String,
     pub sync_key: String,
     pub device_type: Option<DeviceType>,
+}
+
+fn serialize_object_id<S>(id: &Option<ObjectId>, serializer: S) -> Result<S::Ok, S::Error>
+where
+    S: serde::Serializer,
+{
+    match id {
+        Some(id) => serializer.serialize_str(&id.to_hex()),
+        None => serializer.serialize_none(),
+    }
+}
+
+pub(crate) async fn get_devices(
+    extract::State(state): extract::State<AppState>,
+) -> Result<Json<Vec<Device>>, AppError> {
+    let devices = state.mongodb.devices.fetch_all().await?;
+
+    Ok(Json(devices))
 }

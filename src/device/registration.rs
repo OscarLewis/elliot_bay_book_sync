@@ -1,0 +1,35 @@
+use axum::{Json, extract::State, http::StatusCode};
+use serde::Deserialize;
+
+use crate::{
+    AppState,
+    device::{Device, DeviceType},
+    error::AppError,
+};
+
+#[derive(Debug, Deserialize)]
+pub struct DeviceRegistrationRequest {
+    name: String,
+    device_type: DeviceType,
+}
+
+pub async fn register_device_handler(
+    State(state): State<AppState>,
+    Json(request): Json<DeviceRegistrationRequest>,
+) -> Result<(StatusCode, Json<Device>), AppError> {
+    let mut key = [0u8; 8];
+    rand::fill(&mut key);
+
+    let sync_key = hex::encode(key);
+
+    let mut device = Device {
+        id: None,
+        name: request.name,
+        sync_key: hex::encode(key),
+        device_type: Some(request.device_type),
+    };
+
+    state.mongodb.devices.insert(&mut device).await?;
+
+    Ok((StatusCode::CREATED, Json(device)))
+}
