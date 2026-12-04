@@ -134,8 +134,8 @@ pub fn app(state: AppState) -> Router {
     // Heavy routes: library scans, image generation, Hardcover API calls
     let gov = Arc::new(
         GovernorConfigBuilder::default()
-            .per_second(2) // refill: 1 request every 2s per IP (~30/min sustained)
-            .burst_size(20) // short burst of 20 per IP, then throttled to the refill rate
+            .per_second(5) // refill: 1 request every 5s per IP
+            .burst_size(40) // allow a short burst of 40 requests per IP
             .key_extractor(SmartIpKeyExtractor)
             .finish()
             .expect("valid governor config"),
