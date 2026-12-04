@@ -336,6 +336,24 @@ pub async fn generate_sync_response(
 
     info!(books_synced = final_results.len(), "Kobo sync completed");
 
+    /*
+    if let Some(dir) = state.config.sync_diff_dir.as_deref() {
+        let entries = crate::library::sync::sync_diff::entries_from_results(&final_results);
+        let redact = [state.config.ebbooks_auth_key.clone()];
+        if let Err(e) = crate::library::sync::sync_diff::record(dir, entries, &redact).await {
+            tracing::warn!(?e, "failed to record sync diff");
+        }
+    }
+    */
+
+    // TODO only enable this on a debug flag
+    let dir = state.config.data_dir.join("sync_diffs");
+    let entries = crate::library::sync::sync_diff::entries_from_results(&final_results);
+    let redact = [state.config.ebbooks_auth_key.clone()];
+    if let Err(e) = crate::library::sync::sync_diff::record(&dir, entries, &redact).await {
+        tracing::warn!(?e, "failed to record sync diff");
+    }
+
     // Build JSON response with proper encoding
     let json_body = serde_json::to_string(&final_results)?;
     response_headers.insert(
@@ -376,7 +394,7 @@ mod tests {
     #[ignore = "requires mongodb test server setup"]
     async fn test_library_sync_status_code(ctx: &mut AppTestContext) -> Result<(), AppError> {
         let test_base_url = "http://books.example.com/";
-        let token = "test-token-123";
+        let token = ctx.state.config.ebbooks_auth_key.clone();
 
         let mut state = ctx.state.clone();
         let mut config = (*state.config).clone();
@@ -498,7 +516,7 @@ mod tests {
         ctx: &mut AppTestContext,
     ) -> Result<(), AppError> {
         let test_base_url = "http://books.example.com/";
-        let token = "test-token-123";
+        let token = ctx.state.config.ebbooks_auth_key.clone();
 
         let mut state = ctx.state.clone();
         let mut config = (*state.config).clone();
@@ -644,7 +662,7 @@ mod tests {
         book.hardcover_id = Some(4083277);
 
         let test_base_url = "http://books.example.com/";
-        let token = "test-token-123";
+        let token = ctx.state.config.ebbooks_auth_key.clone();
 
         let mut state = ctx.state.clone();
         let mut config = (*state.config).clone();
@@ -768,7 +786,7 @@ mod tests {
         book.description = Some("Unchanged description".into());
 
         let test_base_url = "http://books.example.com/";
-        let token = "test-token-123";
+        let token = ctx.state.config.ebbooks_auth_key.clone();
 
         let mut state = ctx.state.clone();
         let mut config = (*state.config).clone();

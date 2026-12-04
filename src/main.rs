@@ -8,14 +8,17 @@ use crate::{
     database::MongoDatabase,
     error::AppError,
     library::book::Book,
-    metadata::update_meta::update_metadata,
+    metadata::{
+        editing::editing_routes, search_metadata_handler::search_hc_for_book_handler,
+        update_meta::update_metadata,
+    },
     scan::scanner::{ScanResponse, run_library_scan},
     scss::compile_scss,
 };
 use askama::Template;
 use axum::{
     Json, Router,
-    extract::{Query, State},
+    extract::{self, Query, State},
     http::{self, HeaderMap},
     middleware,
     response::Html,
@@ -43,6 +46,7 @@ pub mod error;
 pub mod library;
 pub mod logging;
 pub(crate) mod metadata;
+pub mod opds;
 pub mod scan;
 pub(crate) mod scss;
 
@@ -56,7 +60,6 @@ pub struct AppState {
     pub config: Arc<AppConfig>,
     pub req_client: reqwest::Client,
     pub mongodb: Arc<MongoDatabase>,
-
     pub hardcover_api_token: Option<String>,
     pub kobo_resources: Arc<Mutex<Resources>>,
     pub patched_resources: Arc<Mutex<Resources>>,
@@ -109,9 +112,26 @@ async fn index_handler() -> Result<Html<String>, AppError> {
     Ok(Html(html))
 }
 
+#[derive(Serialize)]
+struct HealthCheckResponse {
+    status: String,
+    external_url: String,
+}
+
+#[axum::debug_handler]
+async fn health_check_handler(
+    extract::State(state): extract::State<AppState>,
+) -> Result<Json<HealthCheckResponse>, AppError> {
+    Ok(Json(HealthCheckResponse {
+        status: "ok".to_string(),
+        external_url: state.config.base_url.clone(),
+    }))
+}
+
 /// Constructs the main application `Router` and registers API routes with shared state
 pub fn app(state: AppState) -> Router {
     // Heavy routes: scanning the library, generating images, and hitting the Hardcover API
+    // Heavy routes: library scans, image generation, Hardcover API calls
     let gov = Arc::new(
         GovernorConfigBuilder::default()
             .per_second(5) // refill: 1 request every 5s per IP
@@ -135,10 +155,17 @@ pub fn app(state: AppState) -> Router {
         .route("/library/info", get(library_info_handler))
         .route("/library/list", get(library_list_handler))
         .route("/metadata/refresh", post(refresh_metadata_handler))
+        .route("/health", get(health_check_handler))
         .route(
             "/metadata/refresh/{book_doc_id}",
             post(refresh_single_book_metadata_handler),
         )
+        .route("/metadata/search", post(search_hc_for_book_handler))
+        // TODO add a robust metadata editing solution here, so that we can eventually add a UI to fix mis-matched metadata.
+        // PATCH /books/{id}/metadata
+        // POST  /books/{id}/reconcile
+        // POST  /books/{id}/cover/upload
+        .merge(editing_routes(state.clone()))
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
             auth::require_admin,
@@ -153,14 +180,16 @@ pub fn app(state: AppState) -> Router {
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
             sync_auth_middleware,
-        ))
-        .layer(GovernorLayer::new(gov));
+        ));
+    // TODO test changes here
+    // .layer(GovernorLayer::new(gov));
 
     Router::new()
         .route("/", get(index_handler))
         .merge(admin)
         .merge(client_with_sync_auth_token)
         .merge(api::kobo_routes::kobo_routes(state.clone()))
+        .merge(opds::opds_routes(state.clone()))
         .nest_service("/static/styles", ServeDir::new("static/styles"))
         .with_state(state)
         .layer(middleware::from_fn(logging::log_with_body))
@@ -358,6 +387,7 @@ pub(crate) fn resolve_base_url(headers: &HeaderMap, config_external_url: Option<
 pub async fn refresh_metadata_handler(
     State(state): State<AppState>,
 ) -> Result<StatusCode, AppError> {
+    // TODO bug here where this occasionally resets the metadata of all books before fetching new metadata, causing on-device download status to be lost.
     // Filter through set of all books for those with has_metadata = False
     let books_needing_metadata = state.mongodb.books.find_books_needing_metadata().await?;
 
@@ -490,7 +520,10 @@ pub mod test_helpers {
     use crate::error::AppError;
     // adjust to actual module path
     use crate::{AppState, app, config::AppConfig};
-    use axum::Router;
+    use axum::body::Body;
+    use axum::http::Request;
+    use axum::middleware::Next;
+    use axum::{Router, middleware};
     use axum_test::TestServer;
     use dotenvy::dotenv;
     use std::env;
@@ -570,10 +603,23 @@ pub mod test_helpers {
 
     /// Helper utility to bootstrap a `TestServer` instance for integration testing.
     pub fn setup_test_app(state: AppState) -> TestServer {
-        let router = Router::new().merge(app(state));
+        let router = app(state).layer(middleware::from_fn(
+            |mut req: Request<Body>, next: Next| async move {
+                // Satisfies SmartIpKeyExtractor in the governor layer
+                req.headers_mut()
+                    .insert("x-forwarded-for", "127.0.0.1".parse().unwrap());
+                // Satisfies auth::require_admin
+                // TODO move this to a more specific test helper that only applies to admin routes, so we don't accidentally bypass auth in other tests.
+                req.headers_mut().insert(
+                    "authorization",
+                    format!("Bearer {TEST_ADMIN_KEY}").parse().unwrap(),
+                );
+                next.run(req).await
+            },
+        ));
+
         TestServer::new(router)
     }
-
     pub fn write_minimal_epub(path: &Path, title: &str) -> Result<(), AppError> {
         let mut zip = ZipWriter::new(File::create(path)?);
 

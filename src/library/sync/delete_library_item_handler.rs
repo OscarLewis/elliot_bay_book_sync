@@ -39,7 +39,8 @@ mod tests {
     async fn test_library_item_delete_handler(
         ctx: &mut AppTestContext,
     ) -> Result<(), Box<dyn std::error::Error>> {
-        let token = "test-token-123";
+        let token = ctx.state.config.ebbooks_auth_key.clone();
+
         let book_id = "test-book-id";
 
         let mut synced_book = SyncedBookDocument {

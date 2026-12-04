@@ -227,7 +227,8 @@ mod tests {
         // Start the test application with the configured state
         let server = setup_test_app(state.clone());
 
-        let token = "test-token-123";
+        let token = ctx.state.config.ebbooks_auth_key.clone();
+
         let response = server
             .get(&format!("/kobo/{token}/v1/initialization"))
             .await;
@@ -244,7 +245,7 @@ mod tests {
         let patched_resources = patch_kobo_resources(
             expected_resources.resources,
             "http://localhost",
-            token,
+            &token,
             state.config.proxy_kobo_store,
         );
 

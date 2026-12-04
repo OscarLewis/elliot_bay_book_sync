@@ -75,7 +75,8 @@ mod tests {
         ctx: &mut AppTestContext,
     ) -> Result<(), Box<dyn std::error::Error>> {
         let test_base_url = "http://books.example.com/";
-        let token = "test-token-123";
+        let token = ctx.state.config.ebbooks_auth_key.clone();
+
         let epub_path = PathBuf::from(
             "test ebooks/Absolute Martian Manhunter Vol. 1_ Martian Vision - Deniz Camp.epub",
         );

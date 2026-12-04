@@ -115,7 +115,7 @@ mod tests {
 
         let server = setup_test_app(state);
 
-        let token = "test-token-123";
+        let token = ctx.state.config.ebbooks_auth_key.clone();
 
         let response = server.post(&format!("/kobo/{token}/v1/auth/device")).await;
 

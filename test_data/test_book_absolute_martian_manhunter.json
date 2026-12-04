@@ -3,18 +3,18 @@
   "slug": "absolute-martian-manhunter-vol-1",
   "title": "Absolute Martian Manhunter, Vol. 1: Martian Vision",
   "subtitle": "Martian Vision",
-  "updated_at": "2026-09-20T08:27:16.151072+00:00",
+  "updated_at": "2026-12-01T16:18:16.454589+00:00",
   "contributions": [
-    {
-      "author": {
-        "id": 278013,
-        "name": "Javier Rodriguez"
-      }
-    },
     {
       "author": {
         "id": 443774,
         "name": "Deniz Camp"
+      }
+    },
+    {
+      "author": {
+        "id": 278013,
+        "name": "Javier Rodriguez"
       }
     }
   ],
@@ -30,6 +30,6 @@
   "pages": 160,
   "parent_book_id": null,
   "release_date": "2025-11-18",
-  "rating": 4.078125,
-  "ratings_count": 32
+  "rating": 4.113636363636363,
+  "ratings_count": 44
 }

@@ -102,7 +102,7 @@ mod tests {
 
         let server = setup_test_app(state);
 
-        let token = "test-token-123";
+        let token = ctx.state.config.ebbooks_auth_key.clone();
 
         let payload = serde_json::json!({
             "scope": "read_write",
@@ -162,7 +162,7 @@ mod tests {
 
         let server = setup_test_app(state);
 
-        let token = "test-token-123";
+        let token = ctx.state.config.ebbooks_auth_key.clone();
 
         let response = server.post(&format!("/kobo/{token}/oauth/token")).await;
 
@@ -188,8 +188,7 @@ mod tests {
         state.config = Arc::new(config);
 
         let server = setup_test_app(state);
-
-        let token = "test-token-123";
+        let token = ctx.state.config.ebbooks_auth_key.clone();
 
         let response = server.post(&format!("/kobo/{token}/oauth/refresh")).await;
 

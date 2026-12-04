@@ -1,4 +1,5 @@
-use crate::{error::AppError, library::book::Book};
+use crate::{error::AppError, library::book::Book, metadata::editing::BookMetadataUpdate};
+use chrono::{DateTime, Utc};
 use futures_util::stream::TryStreamExt;
 use mongodb::{
     Collection, Database, IndexModel,
@@ -88,6 +89,23 @@ impl BookRepository {
     pub async fn delete(&self, id: ObjectId) -> Result<bool, AppError> {
         let result = self.collection.delete_one(doc! { "_id": id }).await?;
         Ok(result.deleted_count == 1)
+    }
+
+    pub async fn update_file_info(
+        &self,
+        id: ObjectId,
+        size_kb: u64,
+        file_modified_at: DateTime<Utc>,
+    ) -> Result<bool, AppError> {
+        let result = self.collection.update_one(
+        doc! { "_id": id },
+        doc! { "$set": {
+            "size_kb": size_kb as i64,
+            "file_modified_at": bson::DateTime::from_millis(file_modified_at.timestamp_millis()),
+            "has_metadata": false,   // triggers re-fetch only for genuinely changed files
+        }},
+    ).await?;
+        Ok(result.matched_count == 1)
     }
 
     /// Inserts multiple `Book` documents into the database in a single batch request.
@@ -225,6 +243,19 @@ impl BookRepository {
         Ok(result.matched_count == 1)
     }
 
+    pub async fn update_metadata(
+        &self,
+        id: ObjectId,
+        update: BookMetadataUpdate,
+    ) -> Result<bool, AppError> {
+        let result = self
+            .collection
+            .update_one(doc! { "_id": id }, update.into_mongo_update())
+            .await?;
+
+        Ok(result.matched_count == 1)
+    }
+
     pub async fn find_books_needing_metadata(&self) -> Result<Vec<Book>, AppError> {
         let mut cursor = self.collection.find(doc! { "has_metadata": false }).await?;
 
@@ -275,6 +306,28 @@ impl BookRepository {
             .collection
             .count_documents(doc! { "has_metadata": false })
             .await?)
+    }
+
+    /// Points the book at a freshly written cover image and bumps `modified_at`.
+    ///
+    /// Uses `$set` on just these fields, so concurrent edits to other fields
+    /// aren't clobbered the way a full `replace_one` would.
+    pub async fn set_image(&self, id: ObjectId, image_path: &str) -> Result<bool, AppError> {
+        let result = self
+            .collection
+            .update_one(
+                doc! { "_id": id },
+                doc! {
+                    "$set": {
+                        "image_path": image_path,
+                        "has_image": true,
+                        "modified_at": bson::DateTime::now(),
+                    }
+                },
+            )
+            .await?;
+
+        Ok(result.matched_count == 1)
     }
 }
 

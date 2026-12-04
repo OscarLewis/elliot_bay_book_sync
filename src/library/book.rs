@@ -50,6 +50,8 @@ pub struct Book {
     pub image_path: Option<String>,
     #[serde(default)]
     pub reading_state: Option<ReadingStateDocument>,
+    #[serde(default, with = "bson_chrono_datetime")]
+    pub file_modified_at: DateTime<Utc>,
 }
 
 impl Default for Book {
@@ -83,6 +85,7 @@ impl Book {
             modified_at: Utc::now(),
             created_at: None,
             reading_state: None,
+            file_modified_at: Utc::now(),
         }
     }
 
@@ -148,14 +151,16 @@ impl Book {
             }
         };
 
-        // Query file metadata to obtain file size in kilobytes
-        let size_kb = std::fs::metadata(&path)
-            .map(|meta| meta.len() / 1024)
-            .unwrap_or(0);
+        // Single stat call for both size and mtime
+        let fs_meta = std::fs::metadata(&path).ok();
 
-        let modified_at = std::fs::metadata(&path)
-            .ok()
-            .and_then(|metadata| metadata.modified().ok())
+        let size_kb = fs_meta.as_ref().map(|meta| meta.len() / 1024).unwrap_or(0);
+
+        // File mtime on disk, truncated to ms (BSON precision). Scanner-only:
+        // used to detect that the file itself changed.
+        let file_modified_at = fs_meta
+            .as_ref()
+            .and_then(|meta| meta.modified().ok())
             .and_then(|time| {
                 DateTime::<Utc>::from_timestamp_millis(
                     DateTime::<Utc>::from(time).timestamp_millis(),
@@ -168,7 +173,10 @@ impl Book {
             name,
             initial_format,
             size_kb,
-            modified_at,
+            // Starts equal to the file mtime for new books, as before. After this it's
+            // the "metadata/sync changed" marker and gets bumped by update_metadata/set_image.
+            modified_at: file_modified_at,
+            file_modified_at,
             created_at,
             ..Default::default()
         }

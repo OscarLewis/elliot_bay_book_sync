@@ -230,11 +230,12 @@ mod tests {
 
         let mut resources = Resources::default();
         resources.device_auth = "https://storeapi.kobo.com/v1/auth/device".to_string();
+        let token = ctx.state.config.ebbooks_auth_key.clone();
 
-        let token = "test-token-123";
-        let uri = Uri::from_str("/kobo/test-token-123/v1/user/profile?param=value")?;
+        let uri = Uri::from_str(&format!("/kobo/{token}/v1/user/profile?param=value"))?;
+        let token = ctx.state.config.ebbooks_auth_key.clone();
 
-        let url = get_store_url_for_current_request(state, &uri, token).await?;
+        let url = get_store_url_for_current_request(state, &uri, &token).await?;
 
         assert_eq!(url, "https://storeapi.kobo.com/v1/user/profile?param=value");
 

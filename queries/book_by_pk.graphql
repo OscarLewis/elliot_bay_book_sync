@@ -3,33 +3,24 @@ query BookByPK($id: Int!) {
     id
     slug
     title
-    subtitle
-    updated_at
-    contributions {
+    description
+    image {
+      id
+      url
+    }
+    contributions(order_by: { id: asc }) {
+    contribution
       author {
         id
         name
       }
     }
-    description
-    image_id
-    image {
-      url
-      width
-      height
-      id
+    featured_book_series {
+      position
+      series {
+        id
+        name
+      }
     }
-    images {
-      id
-      url
-      ratio
-      width
-      height
-    }
-    pages
-    parent_book_id
-    release_date
-    rating
-    ratings_count
   }
 }

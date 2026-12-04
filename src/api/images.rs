@@ -246,7 +246,7 @@ mod tests {
 
         let server = setup_test_app(ctx.state.clone());
 
-        let token = "test-token-123";
+        let token = ctx.state.config.ebbooks_auth_key.clone();
 
         let response = server
             .get(&format!("/kobo/{token}/{book_id}/300/450/false/image.jpg"))
@@ -280,7 +280,7 @@ mod tests {
     ) -> Result<(), Box<dyn std::error::Error>> {
         let server = setup_test_app(ctx.state.clone());
 
-        let token = "test-token-123";
+        let token = ctx.state.config.ebbooks_auth_key.clone();
         let book_id = "b07219a4-41c4-4a51-8024-d009488df748"; // The Eye of The World
 
         let response = server
@@ -311,7 +311,7 @@ mod tests {
     ) -> Result<(), Box<dyn std::error::Error>> {
         let server = setup_test_app(ctx.state.clone());
 
-        let token = "test-token-123";
+        let token = ctx.state.config.ebbooks_auth_key.clone();
         let book_id = "b07219a4-41c4-4a51-8024-d009488df748"; // The Eye of The World
 
         let response = server
