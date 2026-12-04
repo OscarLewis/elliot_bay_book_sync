@@ -8,7 +8,7 @@
     "hits": [
       {
         "document": {
-          "activities_count": 84,
+          "activities_count": 83,
           "alternative_titles": [
             "Absolute Martian Manhunter, Vol. 1: Martian Vision",
             "Absolute Martian Manhunter",
@@ -48,6 +48,9 @@
               "contributor_role_blurb": "The author of a written work.",
               "contributor_role_id": 1,
               "contributor_role_name": "Author",
+              "contributor_specialization_blurb": null,
+              "contributor_specialization_id": null,
+              "contributor_specialization_name": null,
               "primary": true
             },
             {
@@ -61,6 +64,9 @@
               "contributor_role_blurb": "Creates illustrations that accompany or interpret written content.",
               "contributor_role_id": 70,
               "contributor_role_name": "Illustrator",
+              "contributor_specialization_blurb": null,
+              "contributor_specialization_id": null,
+              "contributor_specialization_name": null,
               "primary": false
             }
           ],
@@ -156,7 +162,7 @@
             "Strong Character Development"
           ],
           "title": "Absolute Martian Manhunter, Vol. 1: Martian Vision",
-          "users_count": 90,
+          "users_count": 89,
           "users_read_count": 61
         },
         "highlight": {
@@ -390,7 +396,7 @@
         }
       }
     ],
-    "out_of": 2719001,
+    "out_of": 2725011,
     "page": 1,
     "request_params": {
       "collection_name": "Book_production_1760914612",
@@ -399,6 +405,6 @@
       "q": "Absolute Martian Manhunter Vol. 1_ Martian Vision - Deniz Camp"
     },
     "search_cutoff": false,
-    "search_time_ms": 7
+    "search_time_ms": 9
   }
 }

@@ -32,7 +32,7 @@
     "hits": [
       {
         "document": {
-          "activities_count": 3099,
+          "activities_count": 3116,
           "alternative_titles": [
             "The Eye of the World",
             "O olho do mundo",
@@ -301,7 +301,7 @@
             "0356503828",
             "9780356503820"
           ],
-          "lists_count": 1948,
+          "lists_count": 1962,
           "moods": [
             "Adventurous",
             "mysterious",
@@ -316,8 +316,8 @@
           ],
           "pages": 670,
           "prompts_count": 8,
-          "rating": 4.067185802245564,
-          "ratings_count": 2761,
+          "rating": 4.067684021543986,
+          "ratings_count": 2785,
           "release_date": "1990-01-01",
           "release_year": 1990,
           "reviews_count": 244,
@@ -338,12 +338,12 @@
             "Weak Character Development",
             "Plot driven",
             "Unloveable Characters",
-            "#digitally-own",
-            "Audible"
+            "fantasy",
+            "#digitally-own"
           ],
           "title": "The Eye of the World",
-          "users_count": 6570,
-          "users_read_count": 3938
+          "users_count": 6627,
+          "users_read_count": 3973
         },
         "highlight": {
           "alternative_titles": [
@@ -668,7 +668,7 @@
       },
       {
         "document": {
-          "activities_count": 2026,
+          "activities_count": 2030,
           "alternative_titles": [
             "The Great Hunt",
             "Το μεγάλο κυνήγι, Τόμος Β'",
@@ -920,7 +920,7 @@
             "1417723866",
             "9781417723867"
           ],
-          "lists_count": 1085,
+          "lists_count": 1095,
           "moods": [
             "Adventurous",
             "tense",
@@ -935,8 +935,8 @@
           ],
           "pages": 671,
           "prompts_count": 0,
-          "rating": 4.194301848049281,
-          "ratings_count": 1948,
+          "rating": 4.196128374936322,
+          "ratings_count": 1963,
           "release_date": "1990-01-01",
           "release_year": 1990,
           "reviews_count": 116,
@@ -951,18 +951,18 @@
           "tags": [
             "Loveable Characters",
             "Strong Character Development",
-            "A mix driven",
             "Diverse Characters",
+            "A mix driven",
             "Weak Character Development",
             "Not Diverse Characters",
-            "Unloveable Characters",
             "Plot driven",
+            "Unloveable Characters",
             "Character driven",
-            "fiction"
+            "fantasy"
           ],
           "title": "The Great Hunt",
-          "users_count": 3543,
-          "users_read_count": 2911
+          "users_count": 3576,
+          "users_read_count": 2936
         },
         "highlight": {
           "alternative_titles": [
@@ -1284,7 +1284,7 @@
       },
       {
         "document": {
-          "activities_count": 1799,
+          "activities_count": 1825,
           "alternative_titles": [
             "Yenidendoğan Ejder",
             "Дракон возрожденный",
@@ -1339,9 +1339,6 @@
               "contributor_role_blurb": "The author of a written work.",
               "contributor_role_id": 1,
               "contributor_role_name": "Author",
-              "contributor_specialization_blurb": null,
-              "contributor_specialization_id": null,
-              "contributor_specialization_name": null,
               "primary": true
             }
           ],
@@ -1470,7 +1467,7 @@
             "9024566118",
             "9789024566112"
           ],
-          "lists_count": 956,
+          "lists_count": 967,
           "moods": [
             "Adventurous",
             "mysterious",
@@ -1485,11 +1482,11 @@
           ],
           "pages": 699,
           "prompts_count": 0,
-          "rating": 4.199258836944128,
-          "ratings_count": 1754,
+          "rating": 4.19960362400906,
+          "ratings_count": 1766,
           "release_date": "1991-01-01",
           "release_year": 1991,
-          "reviews_count": 92,
+          "reviews_count": 93,
           "series_ids": [
             1097
           ],
@@ -1510,8 +1507,8 @@
             "fiction"
           ],
           "title": "The Dragon Reborn",
-          "users_count": 3253,
-          "users_read_count": 2663
+          "users_count": 3280,
+          "users_read_count": 2686
         },
         "highlight": {
           "alternative_titles": [
@@ -1764,7 +1761,7 @@
       },
       {
         "document": {
-          "activities_count": 2098,
+          "activities_count": 2108,
           "alternative_titles": [
             "The Shadow Rising",
             "Восходящая Тень",
@@ -1826,9 +1823,6 @@
               "contributor_role_blurb": "The author of a written work.",
               "contributor_role_id": 1,
               "contributor_role_name": "Author",
-              "contributor_specialization_blurb": null,
-              "contributor_specialization_id": null,
-              "contributor_specialization_name": null,
               "primary": true
             }
           ],
@@ -1955,7 +1949,7 @@
             "8448034139",
             "9788448034139"
           ],
-          "lists_count": 866,
+          "lists_count": 874,
           "moods": [
             "Adventurous",
             "dark",
@@ -1970,8 +1964,8 @@
           ],
           "pages": 1051,
           "prompts_count": 1,
-          "rating": 4.216152815013404,
-          "ratings_count": 1492,
+          "rating": 4.216045272969374,
+          "ratings_count": 1502,
           "release_date": "1992-09-15",
           "release_year": 1992,
           "reviews_count": 74,
@@ -1996,8 +1990,8 @@
             "fiction"
           ],
           "title": "The Shadow Rising",
-          "users_count": 2911,
-          "users_read_count": 2349
+          "users_count": 2935,
+          "users_read_count": 2370
         },
         "highlight": {
           "alternative_titles": [
@@ -2263,7 +2257,7 @@
       },
       {
         "document": {
-          "activities_count": 1768,
+          "activities_count": 1774,
           "alternative_titles": [
             "The Fires of Heaven",
             "The Fires of Heaven Book Five of 'The Wheel of Time'",
@@ -2460,7 +2454,7 @@
             "8371502818",
             "9788371502811"
           ],
-          "lists_count": 794,
+          "lists_count": 802,
           "moods": [
             "Adventurous",
             "tense",
@@ -2475,8 +2469,8 @@
           ],
           "pages": 786,
           "prompts_count": 1,
-          "rating": 4.100772200772201,
-          "ratings_count": 1295,
+          "rating": 4.102220520673813,
+          "ratings_count": 1306,
           "release_date": "1993-01-01",
           "release_year": 1993,
           "reviews_count": 63,
@@ -2501,8 +2495,8 @@
             "adventurous"
           ],
           "title": "The Fires Of Heaven",
-          "users_count": 2647,
-          "users_read_count": 2080
+          "users_count": 2672,
+          "users_read_count": 2103
         },
         "highlight": {
           "alternative_titles": [
@@ -2799,7 +2793,7 @@
       },
       {
         "document": {
-          "activities_count": 1633,
+          "activities_count": 1692,
           "alternative_titles": [
             "Lord of Chaos",
             "Seniorul Haosului",
@@ -2985,7 +2979,7 @@
             "0748115390",
             "9780748115396"
           ],
-          "lists_count": 716,
+          "lists_count": 724,
           "moods": [
             "Adventurous",
             "dark",
@@ -2999,8 +2993,8 @@
           ],
           "pages": 1040,
           "prompts_count": 1,
-          "rating": 4.067921440261866,
-          "ratings_count": 1222,
+          "rating": 4.069635627530364,
+          "ratings_count": 1235,
           "release_date": "1994-01-01",
           "release_year": 1994,
           "reviews_count": 61,
@@ -3024,8 +3018,8 @@
             "Science Fiction & Fantasy"
           ],
           "title": "Lord of Chaos",
-          "users_count": 2509,
-          "users_read_count": 1953
+          "users_count": 2535,
+          "users_read_count": 1975
         },
         "highlight": {
           "alternative_titles": [
@@ -3267,7 +3261,7 @@
       },
       {
         "document": {
-          "activities_count": 1320,
+          "activities_count": 1341,
           "alternative_titles": [
             "A Crown of Swords",
             "Корона мечей",
@@ -3329,6 +3323,9 @@
               "contributor_role_blurb": "The author of a written work.",
               "contributor_role_id": 1,
               "contributor_role_name": "Author",
+              "contributor_specialization_blurb": null,
+              "contributor_specialization_id": null,
+              "contributor_specialization_name": null,
               "primary": true
             }
           ],
@@ -3459,7 +3456,7 @@
             "1879371960",
             "9781879371965"
           ],
-          "lists_count": 647,
+          "lists_count": 656,
           "moods": [
             "Adventurous",
             "dark",
@@ -3474,8 +3471,8 @@
           ],
           "pages": 768,
           "prompts_count": 1,
-          "rating": 3.863595302619693,
-          "ratings_count": 1107,
+          "rating": 3.862130707251567,
+          "ratings_count": 1117,
           "release_date": "1996-01-01",
           "release_year": 1996,
           "reviews_count": 49,
@@ -3499,8 +3496,8 @@
             "mysterious"
           ],
           "title": "A Crown of Swords",
-          "users_count": 2389,
-          "users_read_count": 1821
+          "users_count": 2413,
+          "users_read_count": 1840
         },
         "highlight": {
           "alternative_titles": [
@@ -3728,7 +3725,7 @@
       },
       {
         "document": {
-          "activities_count": 1247,
+          "activities_count": 1261,
           "alternative_titles": [
             "El camino de dagas",
             "The Path of Daggers",
@@ -3782,9 +3779,6 @@
               "contributor_role_blurb": "The author of a written work.",
               "contributor_role_id": 1,
               "contributor_role_name": "Author",
-              "contributor_specialization_blurb": null,
-              "contributor_specialization_id": null,
-              "contributor_specialization_name": null,
               "primary": true
             }
           ],
@@ -3898,7 +3892,7 @@
             "1857235541",
             "9781857235548"
           ],
-          "lists_count": 628,
+          "lists_count": 635,
           "moods": [
             "Adventurous",
             "dark",
@@ -3913,8 +3907,8 @@
           ],
           "pages": 624,
           "prompts_count": 0,
-          "rating": 3.718627450980392,
-          "ratings_count": 1020,
+          "rating": 3.717201166180758,
+          "ratings_count": 1029,
           "release_date": "1998-01-01",
           "release_year": 1998,
           "reviews_count": 42,
@@ -3939,8 +3933,8 @@
             "Science Fiction/Fantasy"
           ],
           "title": "The Path of Daggers",
-          "users_count": 2269,
-          "users_read_count": 1704
+          "users_count": 2292,
+          "users_read_count": 1722
         },
         "highlight": {
           "alternative_titles": [
@@ -4179,7 +4173,7 @@
       },
       {
         "document": {
-          "activities_count": 1180,
+          "activities_count": 1186,
           "alternative_titles": [
             "Furtuna se apropie",
             "The Gathering Storm",
@@ -4229,9 +4223,6 @@
               "contributor_role_blurb": "The author of a written work.",
               "contributor_role_id": 1,
               "contributor_role_name": "Author",
-              "contributor_specialization_blurb": null,
-              "contributor_specialization_id": null,
-              "contributor_specialization_name": null,
               "primary": true
             },
             {
@@ -4252,9 +4243,6 @@
               "contributor_role_blurb": "The author of a written work.",
               "contributor_role_id": 1,
               "contributor_role_name": "Author",
-              "contributor_specialization_blurb": null,
-              "contributor_specialization_id": null,
-              "contributor_specialization_name": null,
               "primary": true
             }
           ],
@@ -4356,7 +4344,7 @@
             "1593977670",
             "9781593977672"
           ],
-          "lists_count": 600,
+          "lists_count": 606,
           "moods": [
             "Adventurous",
             "dark",
@@ -4371,8 +4359,8 @@
           ],
           "pages": 848,
           "prompts_count": 1,
-          "rating": 4.433467741935484,
-          "ratings_count": 992,
+          "rating": 4.432567432567432,
+          "ratings_count": 1001,
           "release_date": "2009-11-07",
           "release_year": 2009,
           "reviews_count": 55,
@@ -4385,20 +4373,20 @@
           "slug": "the-gathering-storm",
           "subtitle": "Book Twelve of the Wheel of Time",
           "tags": [
-            "A mix driven",
             "Strong Character Development",
+            "A mix driven",
             "Diverse Characters",
             "Loveable Characters",
             "Unloveable Characters",
-            "fantlab-import",
-            "Fiction:Fantasy",
             "Character driven",
+            "fiction",
+            "Wheel of Time",
             "Not Diverse Characters",
-            "Calibre Import"
+            "Fiction:Fantasy"
           ],
           "title": "The Gathering Storm",
-          "users_count": 2190,
-          "users_read_count": 1581
+          "users_count": 2211,
+          "users_read_count": 1596
         },
         "highlight": {
           "alternative_titles": [
@@ -4606,7 +4594,7 @@
       },
       {
         "document": {
-          "activities_count": 1191,
+          "activities_count": 1195,
           "alternative_titles": [
             "Towers of Midnight",
             "Bastiony Mroku",
@@ -4786,7 +4774,7 @@
             "3492707238",
             "9783492707237"
           ],
-          "lists_count": 556,
+          "lists_count": 562,
           "moods": [
             "Adventurous",
             "tense",
@@ -4801,8 +4789,8 @@
           ],
           "pages": 976,
           "prompts_count": 1,
-          "rating": 4.439809926082366,
-          "ratings_count": 947,
+          "rating": 4.440899581589958,
+          "ratings_count": 956,
           "release_date": "2010-11-02",
           "release_year": 2010,
           "reviews_count": 51,
@@ -4827,8 +4815,8 @@
             "#digitally-own"
           ],
           "title": "Towers of Midnight",
-          "users_count": 2138,
-          "users_read_count": 1522
+          "users_count": 2158,
+          "users_read_count": 1535
         },
         "highlight": {
           "alternative_titles": [
@@ -5032,18 +5020,15 @@
       },
       {
         "document": {
-          "activities_count": 1204,
+          "activities_count": 1211,
           "alternative_titles": [
             "Crossroads of Twilight",
             "Alacakaranlık Kavşağı",
-            "Кръстопътища по здрач",
-            "Crossroads Of Twilight",
             "Rozstaje Zmierzchu",
             "[Wheel of Time, Book 10] Crossroads of Twilight",
             "Viersprong van de Schemer",
             "Le carrefour du crépuscule",
             "Zwielichtige Pfade",
-            "De dödas stad",
             "Crocevia del crepuscolo",
             "Encrucijada en el crepúsculo",
             "Encrucijada en el Crepusculo",
@@ -5051,6 +5036,9 @@
             "Le Carrefour du Crépuscule",
             "Перекрестки сумерек",
             "10 Crossroads of Twilight",
+            "Crossroads Of Twilight",
+            "Кръстопътища по здрач",
+            "De dödas stad",
             "Encrucijada en el Crepúsculo",
             "Crossroads of Twlight.",
             "Crossroads Of Twilight: Book 10 of the Wheel of Time",
@@ -5094,7 +5082,7 @@
               "primary": true
             }
           ],
-          "cover_color": "Blue",
+          "cover_color": "Brown",
           "description": "In the tenth book of The Wheel of Time from the New York Times #1 bestselling author Robert Jordan, the world and the characters stand at a crossroads, and the world approaches twilight, when the power of the Shadow grows stronger.\n\nFleeing from Ebou Dar with the kidnapped Daughter of the Nine Moons, whom he is fated to marry, Mat Cauthon learns that he can neither keep her nor let her go, not in safety for either of them, for both the Shadow and the might of the Seanchan Empire are in deadly pursuit.\n\nPerrin Aybara seeks to free his wife, Faile, a captive of the Shaido, but his only hope may be an alliance with the enemy. Can he remain true to his friend Rand and to himself? For his love of Faile, Perrin is willing to sell his soul.\n\nAt Tar Valon, Egwene al'Vere, the young Amyrlin of the rebel Aes Sedai, lays siege to the heart of Aes Sedai power, but she must win quickly, with as little bloodshed as possible, for unless the Aes Sedai are reunited, only the male Asha'man will remain to defend the world against the Dark One, and nothing can hold the Asha'man themselves back from total power except the Aes Sedai and a unified White Tower.\n\nIn Andor, Elayne Trakland fights for the Lion Throne that is hers by right, but enemies and Darkfriends surround her, plotting her destruction. If she fails, Andor may fall to the Shadow, and the Dragon Reborn with it.\n\nRand al'Thor, the Dragon Reborn himself, has cleansed the Dark One's taint from the male half of the True Source, and everything has changed. Yet nothing has, for only men who can channel believe that saidin is clean again, and a man who can channel is still hated and feared-even one prophesied to save the world. Now, Rand must gamble again, with himself at stake, and he cannot be sure which of his allies are really enemies.",
           "featured_series": {
             "collection": false,
@@ -5114,26 +5102,26 @@
           "featured_series_position": 10.0,
           "genres": [
             "Fantasy",
-            "Epic",
             "Science Fiction",
-            "Adventure",
+            "Epic",
             "Fantasy fiction",
+            "Adventure",
             "General",
             "Young Adult",
-            "Action & Adventure",
+            "High Fantasy",
             "Epic Fantasy",
-            "High Fantasy"
+            "The Wheel Of Time"
           ],
           "has_audiobook": true,
           "has_ebook": true,
           "id": "429113",
           "image": {
-            "color": "#005266",
-            "color_name": "Blue",
-            "height": 2339,
-            "id": 6990602,
-            "url": "https://assets.hardcover.app/edition/30499507/680bb461-388f-4c6d-8e07-0ab2b796c369.png",
-            "width": 1488
+            "color": "#774f18",
+            "color_name": "Brown",
+            "height": 500,
+            "id": 5211240,
+            "url": "https://assets.hardcover.app/edition/30914666/8f203b74af785e2fd5e26e363dd3cda1f74dd9c9.jpeg",
+            "width": 306
           },
           "isbns": [
             "0765337819",
@@ -5148,10 +5136,6 @@
             "9781559278065",
             "9752733239",
             "9789752733237",
-            "9545854359",
-            "9789545854354",
-            "1841491403",
-            "9781841491400",
             "8372986649",
             "9788372986641",
             "9024558603",
@@ -5163,8 +5147,6 @@
             "9781663605023",
             "3492707203",
             "9783492707206",
-            "9176138992",
-            "9789176138991",
             "8834715330",
             "9788834715338",
             "8448034724",
@@ -5182,6 +5164,14 @@
             "9780312864590",
             "8834728807",
             "9788834728802",
+            "0812571339",
+            "9780812571332",
+            "1841491403",
+            "9781841491400",
+            "9545854359",
+            "9789545854354",
+            "9176138992",
+            "9789176138991",
             "030794123X",
             "9780307941237",
             "8448006178",
@@ -5194,14 +5184,12 @@
             "9780748115433",
             "1429960744",
             "9781429960748",
-            "0812571339",
-            "9780812571332",
             "1250252539",
             "9781250252531",
             "6060065686",
             "9786060065685"
           ],
-          "lists_count": 617,
+          "lists_count": 622,
           "moods": [
             "Adventurous",
             "dark",
@@ -5214,10 +5202,10 @@
             "inspiring",
             "funny"
           ],
-          "pages": 832,
+          "pages": 846,
           "prompts_count": 0,
-          "rating": 3.46137339055794,
-          "ratings_count": 932,
+          "rating": 3.462274176408076,
+          "ratings_count": 941,
           "release_date": "2003-01-01",
           "release_year": 2003,
           "reviews_count": 56,
@@ -5242,8 +5230,8 @@
             "Fiction - Fantasy"
           ],
           "title": "Crossroads of Twilight",
-          "users_count": 2121,
-          "users_read_count": 1559
+          "users_count": 2142,
+          "users_read_count": 1573
         },
         "highlight": {
           "alternative_titles": [
@@ -5256,16 +5244,6 @@
             {
               "matched_tokens": [],
               "snippet": "Alacakaranlık Kavşağı"
-            },
-            {
-              "matched_tokens": [],
-              "snippet": "Кръстопътища по здрач"
-            },
-            {
-              "matched_tokens": [
-                "Of"
-              ],
-              "snippet": "Crossroads <mark>Of</mark> Twilight"
             },
             {
               "matched_tokens": [],
@@ -5291,10 +5269,6 @@
             {
               "matched_tokens": [],
               "snippet": "Zwielichtige Pfade"
-            },
-            {
-              "matched_tokens": [],
-              "snippet": "De dödas stad"
             },
             {
               "matched_tokens": [],
@@ -5325,6 +5299,20 @@
                 "of"
               ],
               "snippet": "10 Crossroads <mark>of</mark> Twilight"
+            },
+            {
+              "matched_tokens": [
+                "Of"
+              ],
+              "snippet": "Crossroads <mark>Of</mark> Twilight"
+            },
+            {
+              "matched_tokens": [],
+              "snippet": "Кръстопътища по здрач"
+            },
+            {
+              "matched_tokens": [],
+              "snippet": "De dödas stad"
             },
             {
               "matched_tokens": [],
@@ -5424,7 +5412,7 @@
               22,
               19,
               20,
-              5,
+              3,
               21
             ],
             "matched_tokens": [
@@ -5493,7 +5481,7 @@
       },
       {
         "document": {
-          "activities_count": 1176,
+          "activities_count": 1180,
           "alternative_titles": [
             "Knife of Dreams",
             "Smok odrodzony",
@@ -5653,7 +5641,7 @@
             "0356503925",
             "9780356503929"
           ],
-          "lists_count": 612,
+          "lists_count": 617,
           "moods": [
             "Adventurous",
             "dark",
@@ -5668,8 +5656,8 @@
           ],
           "pages": 832,
           "prompts_count": 1,
-          "rating": 4.081168831168831,
-          "ratings_count": 924,
+          "rating": 4.079399141630901,
+          "ratings_count": 932,
           "release_date": "2005-10-03",
           "release_year": 2005,
           "reviews_count": 45,
@@ -5693,8 +5681,8 @@
             "dark"
           ],
           "title": "Knife of Dreams",
-          "users_count": 2112,
-          "users_read_count": 1539
+          "users_count": 2131,
+          "users_read_count": 1552
         },
         "highlight": {
           "alternative_titles": [
@@ -5879,7 +5867,7 @@
       },
       {
         "document": {
-          "activities_count": 1296,
+          "activities_count": 1298,
           "alternative_titles": [
             "A Memory of Light",
             "Işığın Anısı",
@@ -5932,9 +5920,6 @@
               "contributor_role_blurb": "The author of a written work.",
               "contributor_role_id": 1,
               "contributor_role_name": "Author",
-              "contributor_specialization_blurb": null,
-              "contributor_specialization_id": null,
-              "contributor_specialization_name": null,
               "primary": true
             },
             {
@@ -5955,9 +5940,6 @@
               "contributor_role_blurb": "The author of a written work.",
               "contributor_role_id": 1,
               "contributor_role_name": "Author",
-              "contributor_specialization_blurb": null,
-              "contributor_specialization_id": null,
-              "contributor_specialization_name": null,
               "primary": true
             }
           ],
@@ -6062,7 +6044,7 @@
             "8377857103",
             "9788377857106"
           ],
-          "lists_count": 577,
+          "lists_count": 585,
           "moods": [
             "Adventurous",
             "emotional",
@@ -6077,8 +6059,8 @@
           ],
           "pages": 1056,
           "prompts_count": 3,
-          "rating": 4.6033934252386,
-          "ratings_count": 943,
+          "rating": 4.60695468914647,
+          "ratings_count": 949,
           "release_date": "2013-01-01",
           "release_year": 2013,
           "reviews_count": 96,
@@ -6103,8 +6085,8 @@
             "fast-paced"
           ],
           "title": "A Memory of Light",
-          "users_count": 2107,
-          "users_read_count": 1485
+          "users_count": 2126,
+          "users_read_count": 1496
         },
         "highlight": {
           "alternative_titles": [
@@ -6375,9 +6357,6 @@
               "contributor_role_blurb": "The author of a written work.",
               "contributor_role_id": 1,
               "contributor_role_name": "Author",
-              "contributor_specialization_blurb": null,
-              "contributor_specialization_id": null,
-              "contributor_specialization_name": null,
               "primary": true
             }
           ],
@@ -6471,7 +6450,7 @@
             "mediabox-old-format"
           ],
           "title": "The Eye of the World, Part 1 of 2: From The Two Rivers",
-          "users_count": 124,
+          "users_count": 122,
           "users_read_count": 83
         },
         "highlight": {
@@ -7081,7 +7060,7 @@
             "0356520161",
             "9780356520162"
           ],
-          "lists_count": 24,
+          "lists_count": 25,
           "moods": [
             "lighthearted",
             "dark"
@@ -7547,7 +7526,7 @@
           "subtitle": "The Prologue to Winter's Heart",
           "tags": [],
           "title": "Snow: The Prologue to Winter's Heart",
-          "users_count": 78,
+          "users_count": 80,
           "users_read_count": 21
         },
         "highlight": {
@@ -7663,9 +7642,6 @@
               "contributor_role_blurb": "The author of a written work.",
               "contributor_role_id": 1,
               "contributor_role_name": "Author",
-              "contributor_specialization_blurb": null,
-              "contributor_specialization_id": null,
-              "contributor_specialization_name": null,
               "primary": true
             }
           ],
@@ -7713,7 +7689,7 @@
           "subtitle": "Prologue to Crossroads of Twilight",
           "tags": [],
           "title": "Glimmers: Prologue to Crossroads of Twilight",
-          "users_count": 71,
+          "users_count": 72,
           "users_read_count": 20
         },
         "highlight": {
@@ -8181,7 +8157,7 @@
             "0000018112",
             "9780000018113"
           ],
-          "lists_count": 6,
+          "lists_count": 7,
           "moods": [],
           "prompts_count": 2,
           "rating": 4.382352941176471,
@@ -8200,8 +8176,8 @@
             "fantlab-import"
           ],
           "title": "The Wheel of time series by Robert Jordan",
-          "users_count": 48,
-          "users_read_count": 27
+          "users_count": 49,
+          "users_read_count": 28
         },
         "highlight": {
           "alternative_titles": [
@@ -8343,6 +8319,9 @@
               "contributor_role_blurb": "The author of a written work.",
               "contributor_role_id": 1,
               "contributor_role_name": "Author",
+              "contributor_specialization_blurb": null,
+              "contributor_specialization_id": null,
+              "contributor_specialization_name": null,
               "primary": true
             }
           ],
@@ -8386,8 +8365,8 @@
           "lists_count": 5,
           "moods": [],
           "prompts_count": 0,
-          "rating": 4.326923076923077,
-          "ratings_count": 26,
+          "rating": 4.351851851851852,
+          "ratings_count": 27,
           "release_date": "2000-01-01",
           "release_year": 2000,
           "reviews_count": 0,
@@ -8401,8 +8380,8 @@
           "subtitle": "Boxed Set",
           "tags": [],
           "title": "The Wheel of Time: Boxed Set",
-          "users_count": 37,
-          "users_read_count": 29
+          "users_count": 39,
+          "users_read_count": 30
         },
         "highlight": {
           "alternative_titles": [
@@ -9007,7 +8986,7 @@
         }
       }
     ],
-    "out_of": 2719001,
+    "out_of": 2725011,
     "page": 1,
     "request_params": {
       "collection_name": "Book_production_1760914612",
@@ -9016,6 +8995,6 @@
       "q": "The Wheel of Time"
     },
     "search_cutoff": false,
-    "search_time_ms": 46
+    "search_time_ms": 49
   }
 }
