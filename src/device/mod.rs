@@ -3,11 +3,11 @@ use mongodb::bson::oid::ObjectId;
 use serde::{Deserialize, Serialize};
 mod registration;
 mod subscriptions;
+use crate::{AppState, error::AppError};
 pub(crate) use registration::register_device_handler;
 pub(crate) use subscriptions::subscribe_book_handler;
+pub(crate) use subscriptions::subscribe_to_all_books_handler;
 pub(crate) use subscriptions::unsubscribe_book_handler;
-
-use crate::{AppState, error::AppError};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

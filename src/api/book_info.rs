@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use crate::{AppState, error::AppError, library::book::Book};
 use axum::{Json, extract};
 use mongodb::bson::oid::ObjectId;
@@ -16,6 +18,7 @@ pub(crate) struct BookInfoResponse {
     pub hardcover_id: Option<u64>,
     pub hardcover_slug: Option<String>,
     pub size_kb: u64,
+    pub path: String,
     pub has_image: bool,
     pub has_metadata: bool,
 }
@@ -34,6 +37,7 @@ impl From<Book> for BookInfoResponse {
             hardcover_id: book.hardcover_id,
             hardcover_slug: book.hardcover_slug,
             size_kb: book.size_kb,
+            path: book.path.to_string_lossy().into_owned(),
             has_image: book.has_image,
             has_metadata: book.has_metadata,
         }

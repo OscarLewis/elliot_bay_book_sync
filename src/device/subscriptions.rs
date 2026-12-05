@@ -71,3 +71,31 @@ pub(crate) async fn unsubscribe_book_handler(
         Ok(StatusCode::NOT_FOUND)
     }
 }
+
+pub(crate) async fn subscribe_to_all_books_handler(
+    extract::State(state): extract::State<AppState>,
+    extract::Path(id): extract::Path<String>,
+) -> Result<StatusCode, AppError> {
+    let device_id = ObjectId::parse_str(&id).map_err(|_| AppError::InvalidObjectId)?;
+
+    let books = state.mongodb.books.fetch_all().await?;
+
+    let book_ids: Vec<ObjectId> = books.into_iter().filter_map(|book| book.id).collect();
+
+    let updated = state
+        .mongodb
+        .devices
+        .subscribe_to_all_books(device_id, &book_ids)
+        .await?;
+
+    if updated {
+        debug!(
+            device_id = %device_id,
+            book_count = book_ids.len(),
+            "Successfully subscribed device to all books"
+        );
+        Ok(StatusCode::NO_CONTENT)
+    } else {
+        Ok(StatusCode::NOT_FOUND)
+    }
+}

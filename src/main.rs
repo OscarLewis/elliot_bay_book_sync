@@ -8,7 +8,8 @@ use crate::{
     config::AppConfig,
     database::MongoDatabase,
     device::{
-        get_devices, register_device_handler, subscribe_book_handler, unsubscribe_book_handler,
+        get_devices, register_device_handler, subscribe_book_handler,
+        subscribe_to_all_books_handler, unsubscribe_book_handler,
     },
     error::AppError,
     library::book::Book,
@@ -171,6 +172,10 @@ pub fn app(state: AppState) -> Router {
         .route(
             "/device/{id}/subscriptions",
             post(subscribe_book_handler).delete(unsubscribe_book_handler),
+        )
+        .route(
+            "/device/{id}/subscriptions/all",
+            post(subscribe_to_all_books_handler),
         )
         .route("/devices", get(get_devices))
         // TODO add a robust metadata editing solution here, so that we can eventually add a UI to fix mis-matched metadata.

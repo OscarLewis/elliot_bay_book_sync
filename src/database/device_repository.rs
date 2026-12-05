@@ -125,4 +125,30 @@ impl DeviceRepository {
             .await?
             .map(|device| device.subscribed_books))
     }
+
+    pub async fn subscribe_to_all_books(
+        &self,
+        device_id: ObjectId,
+        book_ids: &[ObjectId],
+    ) -> Result<bool, AppError> {
+        if book_ids.is_empty() {
+            return Ok(self.find_by_id(device_id).await?.is_some());
+        }
+
+        let result = self
+            .collection
+            .update_one(
+                doc! { "_id": device_id },
+                doc! {
+                    "$addToSet": {
+                        "subscribed_books": {
+                            "$each": book_ids.to_vec()
+                        }
+                    }
+                },
+            )
+            .await?;
+
+        Ok(result.matched_count == 1)
+    }
 }
