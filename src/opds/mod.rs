@@ -40,6 +40,28 @@ pub fn opds_routes(state: AppState) -> Router<AppState> {
         .route_layer(middleware::from_fn_with_state(state, sync_auth_middleware))
 }
 
+/// Returns `None` for the legacy library-wide key, or the device's
+/// subscribed book IDs for a registered device token.
+async fn subscribed_book_ids(
+    state: &AppState,
+    token: &str,
+) -> Result<Option<Vec<ObjectId>>, AppError> {
+    // The legacy key retains access to the entire library.
+    if token == state.config.ebbooks_auth_key {
+        return Ok(None);
+    }
+
+    // A non-legacy token must belong to a registered device.
+    let device = state
+        .mongodb
+        .devices
+        .find_by_sync_key(token)
+        .await?
+        .ok_or_else(|| AppError::NotFound("Device not found".into()))?;
+
+    Ok(Some(device.subscribed_books))
+}
+
 #[derive(Deserialize)]
 struct PageParams {
     page: Option<u64>,
@@ -108,8 +130,27 @@ async fn all_books(
     Query(params): Query<PageParams>,
 ) -> Result<Response, AppError> {
     let page = params.page.unwrap_or(1).max(1);
-    let skip = (page - 1) * PAGE_SIZE as u64;
-    let (books, total) = state.mongodb.books.fetch_page(skip, PAGE_SIZE).await?;
+    let skip = page.saturating_sub(1).saturating_mul(PAGE_SIZE as u64);
+
+    // The legacy key sees the whole library. Device keys only see
+    // books that have been subscribed to that device.
+    let (books, total) = match subscribed_book_ids(&state, &token).await? {
+        None => state.mongodb.books.fetch_page(skip, PAGE_SIZE).await?,
+        Some(book_ids) => {
+            let all_books = state.mongodb.books.fetch_by_ids(&book_ids).await?;
+            let total = all_books.len() as u64;
+            // fetch_by_ids returns all matching books, so pagination
+            // happens here rather than in the database.
+            let start = usize::try_from(skip).unwrap_or(usize::MAX);
+            let books = all_books
+                .into_iter()
+                .skip(start)
+                .take(PAGE_SIZE as usize)
+                .collect();
+
+            (books, total)
+        }
+    };
 
     let base = format!("/opds/{token}");
 
@@ -117,12 +158,13 @@ async fn all_books(
     feed_header(
         &mut out,
         "urn:ebbooks:all",
-        "All books",
+        "Books",
         &uri.to_string(),
         &base,
         ACQ_TYPE,
     );
 
+    // Only include a previous-page link when we're beyond the first page.
     if page > 1 {
         let _ = writeln!(
             out,
@@ -130,7 +172,9 @@ async fn all_books(
             page - 1
         );
     }
-    if skip + (books.len() as u64) < total as u64 {
+
+    // Only include a next-page link when there are more books to show.
+    if skip.saturating_add(books.len() as u64) < total as u64 {
         let _ = writeln!(
             out,
             r#"<link rel="next" href="{base}/all?page={}" type="{ACQ_TYPE}"/>"#,
@@ -141,7 +185,9 @@ async fn all_books(
     for book in &books {
         write_entry(&mut out, book, &base);
     }
+
     out.push_str("</feed>");
+
     Ok(([(header::CONTENT_TYPE, ACQ_TYPE)], out).into_response())
 }
 
@@ -209,13 +255,23 @@ fn write_entry(out: &mut String, book: &Book, base: &str) {
 }
 
 /// GET /opds/{token}/download/{book_id}
+/// GET /opds/{token}/download/{book_id}
 async fn download(
     State(state): State<AppState>,
-    Path((_token, book_id)): Path<(String, String)>,
+    Path((token, book_id)): Path<(String, String)>,
     method: Method,
     headers: HeaderMap,
 ) -> Result<Response, AppError> {
     let oid = ObjectId::parse_str(&book_id).map_err(|_| AppError::InvalidObjectId)?;
+
+    // A valid device token does not grant access to every book.
+    // The legacy key is exempt because it has library-wide access.
+    if let Some(book_ids) = subscribed_book_ids(&state, &token).await? {
+        if !book_ids.contains(&oid) {
+            return Err(AppError::NotFound("Book not found".into()));
+        }
+    }
+
     let book = state
         .mongodb
         .books
@@ -230,11 +286,12 @@ async fn download(
         .ok_or_else(|| AppError::NotFound("Invalid book filename".into()))?
         .to_string();
 
-    // ServeFile streams from disk and handles Range / conditional requests
+    // ServeFile streams from disk and handles Range and conditional requests.
     let mut request = Request::builder()
         .method(method)
         .uri("/")
         .body(Body::empty())?;
+
     *request.headers_mut() = headers;
 
     let mut response = ServeFile::new(&book.path)
@@ -242,14 +299,15 @@ async fn download(
         .await
         .into_response();
 
-    if let Ok(v) = HeaderValue::from_str(&format!(
+    if let Ok(value) = HeaderValue::from_str(&format!(
         r#"attachment; filename="{}""#,
         filename.replace('"', "")
     )) {
         response
             .headers_mut()
-            .insert(header::CONTENT_DISPOSITION, v);
+            .insert(header::CONTENT_DISPOSITION, value);
     }
+
     Ok(response)
 }
 

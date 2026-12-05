@@ -40,9 +40,26 @@ pub async fn library_sync_handler(
     let url_format = get_download_url_format_for_book(&state.config.base_url, &token);
     debug!(url_format, "Download link format");
 
-    // Fetch all synced book records and library books
     let synced_books = state.mongodb.syncs.fetch_all().await?;
-    let books = state.mongodb.books.fetch_all().await?;
+
+    let books = if token == state.config.ebbooks_auth_key {
+        // Legacy authentication: retain access to the entire library.
+        state.mongodb.books.fetch_all().await?
+    } else {
+        // Device authentication: only fetch books subscribed to this device.
+        let device = state
+            .mongodb
+            .devices
+            .find_by_sync_key(&token)
+            .await?
+            .ok_or_else(|| AppError::NotFound("Device not found".into()))?;
+
+        state
+            .mongodb
+            .books
+            .fetch_by_ids(&device.subscribed_books)
+            .await?
+    };
 
     /*
     TODO: Update to how we handle updated entitlements to allow for metadata refresh post intitial sync

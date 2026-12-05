@@ -32,7 +32,7 @@
     "hits": [
       {
         "document": {
-          "activities_count": 3116,
+          "activities_count": 3119,
           "alternative_titles": [
             "The Eye of the World",
             "O olho do mundo",
@@ -106,6 +106,9 @@
               "contributor_role_blurb": "The author of a written work.",
               "contributor_role_id": 1,
               "contributor_role_name": "Author",
+              "contributor_specialization_blurb": null,
+              "contributor_specialization_id": null,
+              "contributor_specialization_name": null,
               "primary": true
             }
           ],
@@ -301,7 +304,7 @@
             "0356503828",
             "9780356503820"
           ],
-          "lists_count": 1962,
+          "lists_count": 1963,
           "moods": [
             "Adventurous",
             "mysterious",
@@ -316,8 +319,8 @@
           ],
           "pages": 670,
           "prompts_count": 8,
-          "rating": 4.067684021543986,
-          "ratings_count": 2785,
+          "rating": 4.068353067814854,
+          "ratings_count": 2787,
           "release_date": "1990-01-01",
           "release_year": 1990,
           "reviews_count": 244,
@@ -342,8 +345,8 @@
             "#digitally-own"
           ],
           "title": "The Eye of the World",
-          "users_count": 6627,
-          "users_read_count": 3973
+          "users_count": 6633,
+          "users_read_count": 3975
         },
         "highlight": {
           "alternative_titles": [
@@ -668,7 +671,7 @@
       },
       {
         "document": {
-          "activities_count": 2030,
+          "activities_count": 2032,
           "alternative_titles": [
             "The Great Hunt",
             "Το μεγάλο κυνήγι, Τόμος Β'",
@@ -920,7 +923,7 @@
             "1417723866",
             "9781417723867"
           ],
-          "lists_count": 1095,
+          "lists_count": 1096,
           "moods": [
             "Adventurous",
             "tense",
@@ -935,8 +938,8 @@
           ],
           "pages": 671,
           "prompts_count": 0,
-          "rating": 4.196128374936322,
-          "ratings_count": 1963,
+          "rating": 4.195320447609359,
+          "ratings_count": 1966,
           "release_date": "1990-01-01",
           "release_year": 1990,
           "reviews_count": 116,
@@ -961,8 +964,8 @@
             "fantasy"
           ],
           "title": "The Great Hunt",
-          "users_count": 3576,
-          "users_read_count": 2936
+          "users_count": 3580,
+          "users_read_count": 2939
         },
         "highlight": {
           "alternative_titles": [
@@ -1284,7 +1287,7 @@
       },
       {
         "document": {
-          "activities_count": 1825,
+          "activities_count": 1827,
           "alternative_titles": [
             "Yenidendoğan Ejder",
             "Дракон возрожденный",
@@ -1339,6 +1342,9 @@
               "contributor_role_blurb": "The author of a written work.",
               "contributor_role_id": 1,
               "contributor_role_name": "Author",
+              "contributor_specialization_blurb": null,
+              "contributor_specialization_id": null,
+              "contributor_specialization_name": null,
               "primary": true
             }
           ],
@@ -1467,7 +1473,7 @@
             "9024566118",
             "9789024566112"
           ],
-          "lists_count": 967,
+          "lists_count": 968,
           "moods": [
             "Adventurous",
             "mysterious",
@@ -1482,8 +1488,8 @@
           ],
           "pages": 699,
           "prompts_count": 0,
-          "rating": 4.19960362400906,
-          "ratings_count": 1766,
+          "rating": 4.199265121537592,
+          "ratings_count": 1769,
           "release_date": "1991-01-01",
           "release_year": 1991,
           "reviews_count": 93,
@@ -1507,8 +1513,8 @@
             "fiction"
           ],
           "title": "The Dragon Reborn",
-          "users_count": 3280,
-          "users_read_count": 2686
+          "users_count": 3284,
+          "users_read_count": 2689
         },
         "highlight": {
           "alternative_titles": [
@@ -1761,7 +1767,7 @@
       },
       {
         "document": {
-          "activities_count": 2108,
+          "activities_count": 2110,
           "alternative_titles": [
             "The Shadow Rising",
             "Восходящая Тень",
@@ -1823,6 +1829,9 @@
               "contributor_role_blurb": "The author of a written work.",
               "contributor_role_id": 1,
               "contributor_role_name": "Author",
+              "contributor_specialization_blurb": null,
+              "contributor_specialization_id": null,
+              "contributor_specialization_name": null,
               "primary": true
             }
           ],
@@ -1949,7 +1958,7 @@
             "8448034139",
             "9788448034139"
           ],
-          "lists_count": 874,
+          "lists_count": 875,
           "moods": [
             "Adventurous",
             "dark",
@@ -1964,8 +1973,8 @@
           ],
           "pages": 1051,
           "prompts_count": 1,
-          "rating": 4.216045272969374,
-          "ratings_count": 1502,
+          "rating": 4.215614617940199,
+          "ratings_count": 1505,
           "release_date": "1992-09-15",
           "release_year": 1992,
           "reviews_count": 74,
@@ -1990,8 +1999,8 @@
             "fiction"
           ],
           "title": "The Shadow Rising",
-          "users_count": 2935,
-          "users_read_count": 2370
+          "users_count": 2939,
+          "users_read_count": 2373
         },
         "highlight": {
           "alternative_titles": [
@@ -2454,7 +2463,7 @@
             "8371502818",
             "9788371502811"
           ],
-          "lists_count": 802,
+          "lists_count": 803,
           "moods": [
             "Adventurous",
             "tense",
@@ -2469,8 +2478,8 @@
           ],
           "pages": 786,
           "prompts_count": 1,
-          "rating": 4.102220520673813,
-          "ratings_count": 1306,
+          "rating": 4.10282874617737,
+          "ratings_count": 1308,
           "release_date": "1993-01-01",
           "release_year": 1993,
           "reviews_count": 63,
@@ -2495,8 +2504,8 @@
             "adventurous"
           ],
           "title": "The Fires Of Heaven",
-          "users_count": 2672,
-          "users_read_count": 2103
+          "users_count": 2675,
+          "users_read_count": 2105
         },
         "highlight": {
           "alternative_titles": [
@@ -2793,7 +2802,7 @@
       },
       {
         "document": {
-          "activities_count": 1692,
+          "activities_count": 1695,
           "alternative_titles": [
             "Lord of Chaos",
             "Seniorul Haosului",
@@ -2979,7 +2988,7 @@
             "0748115390",
             "9780748115396"
           ],
-          "lists_count": 724,
+          "lists_count": 725,
           "moods": [
             "Adventurous",
             "dark",
@@ -2993,8 +3002,8 @@
           ],
           "pages": 1040,
           "prompts_count": 1,
-          "rating": 4.069635627530364,
-          "ratings_count": 1235,
+          "rating": 4.070388349514563,
+          "ratings_count": 1236,
           "release_date": "1994-01-01",
           "release_year": 1994,
           "reviews_count": 61,
@@ -3018,8 +3027,8 @@
             "Science Fiction & Fantasy"
           ],
           "title": "Lord of Chaos",
-          "users_count": 2535,
-          "users_read_count": 1975
+          "users_count": 2537,
+          "users_read_count": 1976
         },
         "highlight": {
           "alternative_titles": [
@@ -3261,7 +3270,7 @@
       },
       {
         "document": {
-          "activities_count": 1341,
+          "activities_count": 1342,
           "alternative_titles": [
             "A Crown of Swords",
             "Корона мечей",
@@ -3323,9 +3332,6 @@
               "contributor_role_blurb": "The author of a written work.",
               "contributor_role_id": 1,
               "contributor_role_name": "Author",
-              "contributor_specialization_blurb": null,
-              "contributor_specialization_id": null,
-              "contributor_specialization_name": null,
               "primary": true
             }
           ],
@@ -3456,7 +3462,7 @@
             "1879371960",
             "9781879371965"
           ],
-          "lists_count": 656,
+          "lists_count": 657,
           "moods": [
             "Adventurous",
             "dark",
@@ -3471,8 +3477,8 @@
           ],
           "pages": 768,
           "prompts_count": 1,
-          "rating": 3.862130707251567,
-          "ratings_count": 1117,
+          "rating": 3.863148479427549,
+          "ratings_count": 1118,
           "release_date": "1996-01-01",
           "release_year": 1996,
           "reviews_count": 49,
@@ -3496,8 +3502,8 @@
             "mysterious"
           ],
           "title": "A Crown of Swords",
-          "users_count": 2413,
-          "users_read_count": 1840
+          "users_count": 2415,
+          "users_read_count": 1841
         },
         "highlight": {
           "alternative_titles": [
@@ -3725,7 +3731,7 @@
       },
       {
         "document": {
-          "activities_count": 1261,
+          "activities_count": 1263,
           "alternative_titles": [
             "El camino de dagas",
             "The Path of Daggers",
@@ -3892,7 +3898,7 @@
             "1857235541",
             "9781857235548"
           ],
-          "lists_count": 635,
+          "lists_count": 636,
           "moods": [
             "Adventurous",
             "dark",
@@ -3907,8 +3913,8 @@
           ],
           "pages": 624,
           "prompts_count": 0,
-          "rating": 3.717201166180758,
-          "ratings_count": 1029,
+          "rating": 3.718507751937985,
+          "ratings_count": 1032,
           "release_date": "1998-01-01",
           "release_year": 1998,
           "reviews_count": 42,
@@ -3933,8 +3939,8 @@
             "Science Fiction/Fantasy"
           ],
           "title": "The Path of Daggers",
-          "users_count": 2292,
-          "users_read_count": 1722
+          "users_count": 2295,
+          "users_read_count": 1725
         },
         "highlight": {
           "alternative_titles": [
@@ -4344,7 +4350,7 @@
             "1593977670",
             "9781593977672"
           ],
-          "lists_count": 606,
+          "lists_count": 607,
           "moods": [
             "Adventurous",
             "dark",
@@ -4359,8 +4365,8 @@
           ],
           "pages": 848,
           "prompts_count": 1,
-          "rating": 4.432567432567432,
-          "ratings_count": 1001,
+          "rating": 4.43313373253493,
+          "ratings_count": 1002,
           "release_date": "2009-11-07",
           "release_year": 2009,
           "reviews_count": 55,
@@ -4385,8 +4391,8 @@
             "Fiction:Fantasy"
           ],
           "title": "The Gathering Storm",
-          "users_count": 2211,
-          "users_read_count": 1596
+          "users_count": 2214,
+          "users_read_count": 1597
         },
         "highlight": {
           "alternative_titles": [
@@ -4594,7 +4600,7 @@
       },
       {
         "document": {
-          "activities_count": 1195,
+          "activities_count": 1196,
           "alternative_titles": [
             "Towers of Midnight",
             "Bastiony Mroku",
@@ -4644,9 +4650,6 @@
               "contributor_role_blurb": "The author of a written work.",
               "contributor_role_id": 1,
               "contributor_role_name": "Author",
-              "contributor_specialization_blurb": null,
-              "contributor_specialization_id": null,
-              "contributor_specialization_name": null,
               "primary": true
             },
             {
@@ -4667,9 +4670,6 @@
               "contributor_role_blurb": "The author of a written work.",
               "contributor_role_id": 1,
               "contributor_role_name": "Author",
-              "contributor_specialization_blurb": null,
-              "contributor_specialization_id": null,
-              "contributor_specialization_name": null,
               "primary": true
             }
           ],
@@ -4774,7 +4774,7 @@
             "3492707238",
             "9783492707237"
           ],
-          "lists_count": 562,
+          "lists_count": 563,
           "moods": [
             "Adventurous",
             "tense",
@@ -4789,8 +4789,8 @@
           ],
           "pages": 976,
           "prompts_count": 1,
-          "rating": 4.440899581589958,
-          "ratings_count": 956,
+          "rating": 4.441483803552769,
+          "ratings_count": 957,
           "release_date": "2010-11-02",
           "release_year": 2010,
           "reviews_count": 51,
@@ -4815,8 +4815,8 @@
             "#digitally-own"
           ],
           "title": "Towers of Midnight",
-          "users_count": 2158,
-          "users_read_count": 1535
+          "users_count": 2160,
+          "users_read_count": 1536
         },
         "highlight": {
           "alternative_titles": [
@@ -5189,7 +5189,7 @@
             "6060065686",
             "9786060065685"
           ],
-          "lists_count": 622,
+          "lists_count": 623,
           "moods": [
             "Adventurous",
             "dark",
@@ -5204,8 +5204,8 @@
           ],
           "pages": 846,
           "prompts_count": 0,
-          "rating": 3.462274176408076,
-          "ratings_count": 941,
+          "rating": 3.463906581740976,
+          "ratings_count": 942,
           "release_date": "2003-01-01",
           "release_year": 2003,
           "reviews_count": 56,
@@ -5230,8 +5230,8 @@
             "Fiction - Fantasy"
           ],
           "title": "Crossroads of Twilight",
-          "users_count": 2142,
-          "users_read_count": 1573
+          "users_count": 2144,
+          "users_read_count": 1574
         },
         "highlight": {
           "alternative_titles": [
@@ -5641,7 +5641,7 @@
             "0356503925",
             "9780356503929"
           ],
-          "lists_count": 617,
+          "lists_count": 618,
           "moods": [
             "Adventurous",
             "dark",
@@ -5656,8 +5656,8 @@
           ],
           "pages": 832,
           "prompts_count": 1,
-          "rating": 4.079399141630901,
-          "ratings_count": 932,
+          "rating": 4.080385852090032,
+          "ratings_count": 933,
           "release_date": "2005-10-03",
           "release_year": 2005,
           "reviews_count": 45,
@@ -5681,8 +5681,8 @@
             "dark"
           ],
           "title": "Knife of Dreams",
-          "users_count": 2131,
-          "users_read_count": 1552
+          "users_count": 2133,
+          "users_read_count": 1553
         },
         "highlight": {
           "alternative_titles": [
@@ -5920,6 +5920,9 @@
               "contributor_role_blurb": "The author of a written work.",
               "contributor_role_id": 1,
               "contributor_role_name": "Author",
+              "contributor_specialization_blurb": null,
+              "contributor_specialization_id": null,
+              "contributor_specialization_name": null,
               "primary": true
             },
             {
@@ -5940,6 +5943,9 @@
               "contributor_role_blurb": "The author of a written work.",
               "contributor_role_id": 1,
               "contributor_role_name": "Author",
+              "contributor_specialization_blurb": null,
+              "contributor_specialization_id": null,
+              "contributor_specialization_name": null,
               "primary": true
             }
           ],
@@ -6044,7 +6050,7 @@
             "8377857103",
             "9788377857106"
           ],
-          "lists_count": 585,
+          "lists_count": 586,
           "moods": [
             "Adventurous",
             "emotional",
@@ -6059,8 +6065,8 @@
           ],
           "pages": 1056,
           "prompts_count": 3,
-          "rating": 4.60695468914647,
-          "ratings_count": 949,
+          "rating": 4.607368421052632,
+          "ratings_count": 950,
           "release_date": "2013-01-01",
           "release_year": 2013,
           "reviews_count": 96,
@@ -6085,8 +6091,8 @@
             "fast-paced"
           ],
           "title": "A Memory of Light",
-          "users_count": 2126,
-          "users_read_count": 1496
+          "users_count": 2129,
+          "users_read_count": 1497
         },
         "highlight": {
           "alternative_titles": [
@@ -7468,6 +7474,9 @@
               "contributor_role_blurb": "The author of a written work.",
               "contributor_role_id": 1,
               "contributor_role_name": "Author",
+              "contributor_specialization_blurb": null,
+              "contributor_specialization_id": null,
+              "contributor_specialization_name": null,
               "primary": true
             }
           ],
@@ -7526,7 +7535,7 @@
           "subtitle": "The Prologue to Winter's Heart",
           "tags": [],
           "title": "Snow: The Prologue to Winter's Heart",
-          "users_count": 80,
+          "users_count": 81,
           "users_read_count": 21
         },
         "highlight": {
@@ -7642,6 +7651,9 @@
               "contributor_role_blurb": "The author of a written work.",
               "contributor_role_id": 1,
               "contributor_role_name": "Author",
+              "contributor_specialization_blurb": null,
+              "contributor_specialization_id": null,
+              "contributor_specialization_name": null,
               "primary": true
             }
           ],
@@ -7689,7 +7701,7 @@
           "subtitle": "Prologue to Crossroads of Twilight",
           "tags": [],
           "title": "Glimmers: Prologue to Crossroads of Twilight",
-          "users_count": 72,
+          "users_count": 73,
           "users_read_count": 20
         },
         "highlight": {
@@ -8986,7 +8998,7 @@
         }
       }
     ],
-    "out_of": 2725011,
+    "out_of": 2725916,
     "page": 1,
     "request_params": {
       "collection_name": "Book_production_1760914612",
@@ -8995,6 +9007,6 @@
       "q": "The Wheel of Time"
     },
     "search_cutoff": false,
-    "search_time_ms": 49
+    "search_time_ms": 45
   }
 }

@@ -27,7 +27,7 @@ pub struct Device {
     pub name: String,
     pub sync_key: String,
     pub device_type: Option<DeviceType>,
-    #[serde(default)]
+    #[serde(default, serialize_with = "serialize_object_ids_vec")]
     pub subscribed_books: Vec<ObjectId>,
 }
 
@@ -39,6 +39,16 @@ where
         Some(id) => serializer.serialize_str(&id.to_hex()),
         None => serializer.serialize_none(),
     }
+}
+
+fn serialize_object_ids_vec<S>(ids: &[ObjectId], serializer: S) -> Result<S::Ok, S::Error>
+where
+    S: serde::Serializer,
+{
+    ids.iter()
+        .map(|id| id.to_hex())
+        .collect::<Vec<_>>()
+        .serialize(serializer)
 }
 
 pub(crate) async fn get_devices(

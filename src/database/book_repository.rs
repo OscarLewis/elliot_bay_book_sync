@@ -86,6 +86,29 @@ impl BookRepository {
         Ok(books)
     }
 
+    pub async fn fetch_by_ids(&self, ids: &[ObjectId]) -> Result<Vec<Book>, AppError> {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        let mut cursor = self
+            .collection
+            .find(doc! {
+                "_id": {
+                    "$in": ids.to_vec()
+                }
+            })
+            .await?;
+
+        let mut books = Vec::with_capacity(ids.len());
+
+        while let Some(book) = cursor.try_next().await? {
+            books.push(book);
+        }
+
+        Ok(books)
+    }
+
     pub async fn delete(&self, id: ObjectId) -> Result<bool, AppError> {
         let result = self.collection.delete_one(doc! { "_id": id }).await?;
         Ok(result.deleted_count == 1)
