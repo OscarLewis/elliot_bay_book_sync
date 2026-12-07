@@ -1,4 +1,8 @@
-use crate::{AppState, error::AppError, metadata::hardcover::graphql::book_by_pk_query};
+use crate::{
+    AppState,
+    error::AppError,
+    metadata::{extract_images::extract_imgs_for_books, hardcover::graphql::book_by_pk_query},
+};
 use axum::{
     extract::{self},
     http::StatusCode,
@@ -82,6 +86,9 @@ pub async fn reconcile_book_with_hc(
     }
 
     book.modified_at = Utc::now();
+
+    extract_imgs_for_books(vec![book.clone()], state.clone(), true).await?;
+
     state.mongodb.books.update(book_id, &book).await?;
 
     Ok(StatusCode::OK.into_response())
