@@ -80,14 +80,18 @@ pub async fn reconcile_book_with_hc(
 
     // TODO: apply reconcile_form overrides here (before the same_metadata check)
 
-    if book.same_metadata(&before) {
-        debug!(book_id = ?book_id, "Metadata unchanged, skipping update");
+    if book.same_metadata(&before) && book.has_image {
         return Ok(StatusCode::OK.into_response());
     }
 
     book.modified_at = Utc::now();
 
-    extract_imgs_for_books(vec![book.clone()], state.clone(), true).await?;
+    let image_paths = extract_imgs_for_books(vec![book.clone()], state.clone(), true).await?;
+
+    if let Some((_, path)) = image_paths.into_iter().next() {
+        book.image_path = Some(path.to_string_lossy().into_owned());
+        book.has_image = true;
+    }
 
     state.mongodb.books.update(book_id, &book).await?;
 

@@ -106,9 +106,28 @@ pub async fn update_metadata(
 
     let books_needing_images = state.mongodb.books.find_books_needing_images().await?;
 
-    extract_imgs_for_books(books_needing_images, state, true).await?;
+    extract_and_store_imgs(books_needing_images, state).await?;
 
     debug!("Finished metadata refresh");
+    Ok(())
+}
+
+/// Extract images and persist the image fields with a partial update.
+/// For batch callers that don't hold a mutable `Book` to write afterwards.
+pub(crate) async fn extract_and_store_imgs(
+    book_list: Vec<Book>,
+    state: AppState,
+) -> Result<(), AppError> {
+    let results = extract_imgs_for_books(book_list, state.clone(), true).await?;
+
+    for (book_id, path) in results {
+        let path_str = path.to_string_lossy();
+
+        if !state.mongodb.books.set_image(book_id, &path_str).await? {
+            tracing::warn!(book_id = %book_id, "set_image matched no document");
+        }
+    }
+
     Ok(())
 }
 

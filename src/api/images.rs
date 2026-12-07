@@ -266,7 +266,7 @@ mod tests {
 
         assert_eq!(image.width(), 300);
 
-        for image_path in image_paths {
+        for (_, image_path) in image_paths {
             std::fs::remove_file(image_path)?;
         }
 

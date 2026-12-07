@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 
+use mongodb::bson::oid::ObjectId;
 use tracing::debug;
 
 use crate::{
@@ -10,7 +11,7 @@ pub(crate) async fn extract_imgs_for_books(
     book_list: Vec<Book>,
     state: AppState,
     save_to_fs: bool,
-) -> Result<Vec<PathBuf>, AppError> {
+) -> Result<Vec<(ObjectId, PathBuf)>, AppError> {
     let book_names: Vec<&str> = book_list.iter().map(|b| b.name.as_str()).collect();
 
     debug!(
@@ -18,14 +19,15 @@ pub(crate) async fn extract_imgs_for_books(
         ?state.config.image_dir,
         "Extracting images for book list"
     );
+
     let mut image_paths = Vec::new();
 
-    for mut book in book_list {
+    for book in &book_list {
         let book_id = book.id.ok_or(AppError::InvalidObjectId)?;
 
-        let mut epub_image = None;
+        let epub_image = extract_epub_cover(book.path.to_path_buf())?;
 
-        if let Some(image) = extract_epub_cover(book.path.to_path_buf())? {
+        if let Some(image) = &epub_image {
             debug!(
                 width = image.width(),
                 height = image.height(),
@@ -33,34 +35,37 @@ pub(crate) async fn extract_imgs_for_books(
                 book_name = %book.name,
                 "Epub image stats"
             );
-
-            epub_image = Some(image);
         }
 
-        if let Some(img_url) = book.hardcover_img_url.clone() {
-            let response = state
-                .req_client
-                .get(&img_url)
-                .send()
-                .await?
-                .error_for_status()?;
+        let hardcover_image = match book.hardcover_img_url.as_deref() {
+            Some(img_url) => {
+                let response = state
+                    .req_client
+                    .get(img_url)
+                    .send()
+                    .await?
+                    .error_for_status()?;
 
-            let bytes = response.bytes().await?;
-            let hardcover_image = image::load_from_memory(&bytes)?;
+                let bytes = response.bytes().await?;
+                let image = image::load_from_memory(&bytes)?;
 
-            debug!(
-                width = hardcover_image.width(),
-                height = hardcover_image.height(),
-                book_id = %book_id,
-                book_name = %book.name,
-                "Hardcover image stats"
-            );
+                debug!(
+                    width = image.width(),
+                    height = image.height(),
+                    book_id = %book_id,
+                    book_name = %book.name,
+                    "Hardcover image stats"
+                );
 
-            let image = if let Some(epub_image) = epub_image {
-                let epub_pixels = u64::from(epub_image.width()) * u64::from(epub_image.height());
+                Some(image)
+            }
+            None => None,
+        };
 
-                let hardcover_pixels =
-                    u64::from(hardcover_image.width()) * u64::from(hardcover_image.height());
+        let image = match (epub_image, hardcover_image) {
+            (Some(epub), Some(hardcover)) => {
+                let epub_pixels = u64::from(epub.width()) * u64::from(epub.height());
+                let hardcover_pixels = u64::from(hardcover.width()) * u64::from(hardcover.height());
 
                 if hardcover_pixels > epub_pixels {
                     debug!(
@@ -69,8 +74,7 @@ pub(crate) async fn extract_imgs_for_books(
                         book_id = %book_id,
                         "Hardcover image is larger than EPUB image"
                     );
-
-                    hardcover_image
+                    hardcover
                 } else {
                     debug!(
                         epub_pixels,
@@ -78,25 +82,23 @@ pub(crate) async fn extract_imgs_for_books(
                         book_id = %book_id,
                         "EPUB image is larger than or equal to Hardcover image"
                     );
-
-                    epub_image
+                    epub
                 }
-            } else {
-                hardcover_image
-            };
-
-            if save_to_fs {
-                let image_path = state.config.image_dir.join(format!("{book_id}.webp"));
-
-                book.image_path = Some(image_path.to_string_lossy().into_owned());
-                book.has_image = true;
-
-                state.mongodb.books.update(book_id, &book).await?;
-
-                image.save_with_format(&image_path, image::ImageFormat::WebP)?;
-
-                image_paths.push(image_path);
             }
+            (Some(epub), None) => epub,
+            (None, Some(hardcover)) => hardcover,
+            (None, None) => {
+                debug!(book_id = %book_id, "No image available for book");
+                continue;
+            }
+        };
+
+        if save_to_fs {
+            let image_path = state.config.image_dir.join(format!("{book_id}.webp"));
+            image.save_with_format(&image_path, image::ImageFormat::WebP)?;
+            debug!(book_id = %book_id, path = %image_path.display(), "Image saved");
+
+            image_paths.push((book_id, image_path));
         }
     }
 
