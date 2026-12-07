@@ -3,6 +3,8 @@ use axum::response::{IntoResponse, Response};
 use reqwest::header::InvalidHeaderValue;
 use thiserror::Error;
 
+use crate::library::kepubify::KepubifyError;
+
 #[derive(Error, Debug)]
 pub enum AppError {
     #[error("JSON serialization error: {0}")]
@@ -84,6 +86,9 @@ pub enum AppError {
 
     #[error("Template render error: {0}")]
     Askama(#[from] askama::Error),
+
+    #[error(transparent)]
+    Kepubify(#[from] KepubifyError),
 }
 
 impl IntoResponse for AppError {
@@ -113,6 +118,16 @@ impl IntoResponse for AppError {
             AppError::Base64Decode(_) => StatusCode::BAD_REQUEST,
             AppError::Http(_) => StatusCode::BAD_REQUEST,
             AppError::InvalidHeaderValue(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            AppError::Kepubify(ref err) => match err {
+                KepubifyError::Unavailable => StatusCode::SERVICE_UNAVAILABLE,
+                KepubifyError::NotFound => StatusCode::NOT_FOUND,
+                KepubifyError::NotEpub => StatusCode::BAD_REQUEST,
+                KepubifyError::TargetExists(_) => StatusCode::CONFLICT,
+                KepubifyError::Conversion(_)
+                | KepubifyError::Io(_)
+                | KepubifyError::Task(_)
+                | KepubifyError::Database(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            },
         };
 
         (status, self.to_string()).into_response()

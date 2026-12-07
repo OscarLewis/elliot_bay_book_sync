@@ -12,7 +12,7 @@ use crate::{
         subscribe_book_handler, subscribe_to_all_books_handler, unsubscribe_book_handler,
     },
     error::AppError,
-    library::book::Book,
+    library::{book::Book, kepubify::kepubify_handler},
     metadata::{
         editing::editing_routes, search_metadata_handler::search_hc_for_book_handler,
         update_meta::update_metadata,
@@ -33,13 +33,19 @@ use dotenvy::dotenv;
 use mongodb::bson::{doc, oid::ObjectId};
 use reqwest::StatusCode;
 use serde::{Deserialize, Serialize};
-use std::{env, net::SocketAddr, sync::Arc, time::Duration};
+use std::{
+    env,
+    net::SocketAddr,
+    path::{Path, PathBuf},
+    sync::Arc,
+    time::Duration,
+};
 use tokio::sync::Mutex;
 use tower_governor::{
     GovernorLayer, governor::GovernorConfigBuilder, key_extractor::SmartIpKeyExtractor,
 };
 use tower_http::services::ServeDir;
-use tracing::{debug, error, info};
+use tracing::{debug, error, info, warn};
 use tracing_subscriber::{EnvFilter, layer::SubscriberExt, util::SubscriberInitExt};
 
 pub mod api;
@@ -67,6 +73,7 @@ pub struct AppState {
     pub req_client: reqwest::Client,
     pub mongodb: Arc<MongoDatabase>,
     pub hardcover_api_token: Option<String>,
+    pub kepubify_path: Option<Arc<Path>>,
     pub kobo_resources: Arc<Mutex<Resources>>,
     pub patched_resources: Arc<Mutex<Resources>>,
     pub admin_key: Arc<str>,
@@ -78,6 +85,7 @@ impl AppState {
         config: impl Into<Arc<AppConfig>>,
         mongodb: MongoDatabase,
         hardcover_api_token: Option<String>,
+        kepubify_path: Option<PathBuf>,
         admin_key: impl Into<Arc<str>>,
     ) -> Self {
         let config: Arc<AppConfig> = config.into();
@@ -103,6 +111,7 @@ impl AppState {
             kobo_resources: Arc::new(Mutex::new(kobo_resources)),
             patched_resources: Arc::new(Mutex::new(patched_resources)),
             admin_key: admin_key.into(),
+            kepubify_path: kepubify_path.map(Arc::from),
         }
     }
 }
@@ -122,6 +131,7 @@ async fn index_handler() -> Result<Html<String>, AppError> {
 struct HealthCheckResponse {
     status: String,
     external_url: String,
+    kepubify_available: bool,
 }
 
 #[axum::debug_handler]
@@ -131,6 +141,7 @@ async fn health_check_handler(
     Ok(Json(HealthCheckResponse {
         status: "ok".to_string(),
         external_url: state.config.base_url.clone(),
+        kepubify_available: state.kepubify_path.is_some(),
     }))
 }
 
@@ -167,6 +178,7 @@ pub fn app(state: AppState) -> Router {
             post(refresh_single_book_metadata_handler),
         )
         .route("/books/{book_id}", get(book_info_handler))
+        .route("/books/{id}/kepubify", post(kepubify_handler))
         .route("/metadata/search", post(search_hc_for_book_handler))
         .route("/device/register", post(register_device_handler))
         .route(
@@ -288,8 +300,26 @@ async fn main() -> Result<(), AppError> {
     debug!("Compiling scss styles");
     compile_scss()?;
 
+    // TODO: Add kepubify support (ingest new books from epub to kepub - add option to kepubify books in admin settings of UI)
+    let kepubify_path: Option<PathBuf> = match which::which("kepubify") {
+        Ok(path) => {
+            debug!(path = %path.display(), "kepubify binary found on system");
+            Some(path)
+        }
+        Err(e) => {
+            warn!(error = %e, "No kepubify binary found on system");
+            None
+        }
+    };
+
     // Construct App state
-    let state = AppState::new(config, mongodb, hardcover_api_token, admin_key);
+    let state = AppState::new(
+        config,
+        mongodb,
+        hardcover_api_token,
+        kepubify_path,
+        admin_key,
+    );
 
     // Bind state to app
     let app = app(state.clone());
@@ -550,10 +580,11 @@ pub mod test_helpers {
     use std::env;
     use std::fs::File;
     use std::io::Write;
-    use std::path::Path;
+    use std::path::{Path, PathBuf};
     use std::sync::Arc;
     use test_context::AsyncTestContext;
     use tokio::sync::Mutex;
+    use tracing::{debug, warn};
     use zip::write::SimpleFileOptions;
     use zip::{CompressionMethod, ZipWriter};
     pub const TEST_ADMIN_KEY: &str = "test-admin-key";
@@ -596,6 +627,17 @@ pub mod test_helpers {
                 config.proxy_kobo_store,
             );
 
+            let kepubify_path: Option<PathBuf> = match which::which("kepubify") {
+                Ok(path) => {
+                    debug!(path = %path.display(), "kepubify binary found on system");
+                    Some(path)
+                }
+                Err(e) => {
+                    warn!(error = %e, "No kepubify binary found on system");
+                    None
+                }
+            };
+
             let state = AppState {
                 config: Arc::new(config),
                 req_client: reqwest::Client::new(),
@@ -604,6 +646,7 @@ pub mod test_helpers {
                 kobo_resources: Arc::new(Mutex::new(kobo_resources)),
                 patched_resources: Arc::new(Mutex::new(patched_resources)),
                 admin_key: Arc::from(TEST_ADMIN_KEY),
+                kepubify_path: kepubify_path.map(Arc::from),
             };
 
             Self { state, mongodb }

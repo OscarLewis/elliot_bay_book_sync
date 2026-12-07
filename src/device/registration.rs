@@ -22,12 +22,25 @@ pub async fn register_device_handler(
     let mut key = [0u8; 8];
     rand::fill(&mut key);
 
+    let subscribed_books = if request.subscribe_to_all_books {
+        state
+            .mongodb
+            .books
+            .fetch_all()
+            .await?
+            .into_iter()
+            .filter_map(|book| book.id)
+            .collect()
+    } else {
+        vec![]
+    };
+
     let mut device = Device {
         id: None,
         name: request.name,
         sync_key: hex::encode(key),
         device_type: Some(request.device_type),
-        subscribed_books: vec![],
+        subscribed_books,
         subscribed_to_all_books: request.subscribe_to_all_books,
     };
 

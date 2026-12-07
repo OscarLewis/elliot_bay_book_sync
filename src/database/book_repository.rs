@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use crate::{error::AppError, library::book::Book, metadata::editing::BookMetadataUpdate};
 use chrono::{DateTime, Utc};
 use futures_util::stream::TryStreamExt;
@@ -349,6 +351,30 @@ impl BookRepository {
                 },
             )
             .await?;
+
+        Ok(result.matched_count == 1)
+    }
+
+    pub async fn set_converted_file(
+        &self,
+        id: ObjectId,
+        path: &Path,
+        size_kb: u64,
+        file_modified_at: DateTime<Utc>,
+    ) -> Result<bool, AppError> {
+        let result = self
+        .collection
+        .update_one(
+            doc! { "_id": id },
+            doc! { "$set": {
+                "path": bson::to_bson(path)?,
+                "disk_format": "kepub",
+                "size_kb": size_kb as i64,
+                "file_modified_at": bson::DateTime::from_millis(file_modified_at.timestamp_millis()),
+                "modified_at": bson::DateTime::now(),
+            }},
+        )
+        .await?;
 
         Ok(result.matched_count == 1)
     }

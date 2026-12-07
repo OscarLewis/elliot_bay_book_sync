@@ -15,6 +15,8 @@ pub struct Book {
     pub id: Option<ObjectId>,
     pub name: String,
     pub initial_format: Option<String>,
+    #[serde(default)]
+    pub disk_format: Option<String>,
     pub author: Option<String>,
     pub title: Option<String>,
     pub series_name: Option<String>,
@@ -67,6 +69,7 @@ impl Book {
             name: String::new(),
             // id: String::new(),
             initial_format: None,
+            disk_format: None,
             id: None,
             author: None,
             title: None,
@@ -171,13 +174,14 @@ impl Book {
         Self {
             path,
             name,
-            initial_format,
+            initial_format: initial_format.clone(),
             size_kb,
             // Starts equal to the file mtime for new books, as before. After this it's
             // the "metadata/sync changed" marker and gets bumped by update_metadata/set_image.
             modified_at: file_modified_at,
             file_modified_at,
             created_at,
+            disk_format: initial_format,
             ..Default::default()
         }
     }

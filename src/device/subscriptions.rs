@@ -118,6 +118,16 @@ pub(crate) async fn set_subscribed_to_all_books_handler(
         .set_subscribed_to_all_books(device_id, request.subscribed_to_all_books)
         .await?;
 
+    let books = state.mongodb.books.fetch_all().await?;
+
+    let book_ids: Vec<ObjectId> = books.into_iter().filter_map(|book| book.id).collect();
+
+    let _past_books_updated = state
+        .mongodb
+        .devices
+        .subscribe_to_all_books(device_id, &book_ids)
+        .await?;
+
     if updated {
         debug!(
             device_id = %device_id,
