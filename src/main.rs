@@ -8,8 +8,8 @@ use crate::{
     config::AppConfig,
     database::MongoDatabase,
     device::{
-        get_devices, register_device_handler, subscribe_book_handler,
-        subscribe_to_all_books_handler, unsubscribe_book_handler,
+        get_devices, register_device_handler, set_subscribed_to_all_books_handler,
+        subscribe_book_handler, subscribe_to_all_books_handler, unsubscribe_book_handler,
     },
     error::AppError,
     library::book::Book,
@@ -27,7 +27,7 @@ use axum::{
     http::{self, HeaderMap},
     middleware,
     response::Html,
-    routing::{delete, get, post},
+    routing::{delete, get, post, put},
 };
 use dotenvy::dotenv;
 use mongodb::bson::{doc, oid::ObjectId};
@@ -141,7 +141,7 @@ pub fn app(state: AppState) -> Router {
     let gov = Arc::new(
         GovernorConfigBuilder::default()
             .per_second(5) // refill: 1 request every 5s per IP
-            .burst_size(40) // allow a short burst of 40 requests per IP
+            .burst_size(200) // allow a short burst of 200 requests per IP
             .key_extractor(SmartIpKeyExtractor)
             .finish()
             .expect("valid governor config"),
@@ -176,6 +176,10 @@ pub fn app(state: AppState) -> Router {
         .route(
             "/device/{id}/subscriptions/all",
             post(subscribe_to_all_books_handler),
+        )
+        .route(
+            "/device/{id}/subscribe-all-flag",
+            put(set_subscribed_to_all_books_handler),
         )
         .route("/devices", get(get_devices))
         // TODO add a robust metadata editing solution here, so that we can eventually add a UI to fix mis-matched metadata.

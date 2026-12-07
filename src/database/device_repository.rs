@@ -151,4 +151,37 @@ impl DeviceRepository {
 
         Ok(result.matched_count == 1)
     }
+
+    pub async fn set_subscribed_to_all_books(
+        &self,
+        device_id: ObjectId,
+        value: bool,
+    ) -> Result<bool, mongodb::error::Error> {
+        let result = self
+            .collection
+            .update_one(
+                doc! { "_id": device_id },
+                doc! { "$set": { "subscribed_to_all_books": value } },
+            )
+            .await?;
+
+        // Use matched_count, not modified_count: setting the flag to its
+        // current value modifies nothing, but the device does exist.
+        Ok(result.matched_count > 0)
+    }
+
+    pub async fn fetch_subscribed_to_all(&self) -> Result<Vec<Device>, AppError> {
+        let mut cursor = self
+            .collection
+            .find(doc! { "subscribed_to_all_books": true})
+            .await?;
+
+        let mut devices = Vec::new();
+
+        while let Some(device) = cursor.try_next().await? {
+            devices.push(device);
+        }
+
+        Ok(devices)
+    }
 }

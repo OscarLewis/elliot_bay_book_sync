@@ -6,6 +6,7 @@ pub(crate) mod replace_cover_img;
 
 use crate::{
     AppState,
+    api::book_info::BookInfoResponse,
     error::AppError,
     metadata::editing::{
         edit_patch::Patch, reconcile_metadata_with_slug::reconcile_book_with_hc,
@@ -76,7 +77,7 @@ pub async fn edit_metadata_handler(
 
     // Return the fresh document so the client doesn't need a second request.
     match books.find_by_id(id).await? {
-        Some(book) => Ok(Json(book).into_response()),
+        Some(book) => Ok(Json(BookInfoResponse::from(book)).into_response()),
         None => Ok(StatusCode::NOT_FOUND.into_response()), // deleted between calls
     }
 }
@@ -89,6 +90,8 @@ pub struct BookMetadataUpdate {
     pub series_name: Patch<String>,
     pub series_position: Patch<f64>,
     pub description: Patch<String>,
+    #[serde(default)]
+    pub hardcover_slug: Patch<String>,
 }
 
 impl BookMetadataUpdate {
@@ -100,6 +103,7 @@ impl BookMetadataUpdate {
             author: self.author.trimmed(),
             series_name: self.series_name.trimmed(),
             description: self.description.trimmed(),
+            hardcover_slug: self.hardcover_slug.trimmed(),
             ..self
         }
     }
@@ -121,6 +125,8 @@ impl BookMetadataUpdate {
         self.series_position
             .apply("series_position", &mut set, &mut unset);
         self.description.apply("description", &mut set, &mut unset);
+        self.hardcover_slug
+            .apply("hardcover_slug", &mut set, &mut unset);
 
         let mut update = doc! { "$set": set };
 

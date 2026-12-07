@@ -35,6 +35,7 @@ pub struct BookSearchResult {
     pub matched_book: IntermediateBookSearchResult,
     pub all_results: Vec<IntermediateBookSearchResult>,
 }
+
 pub(crate) async fn search_hc_for_book(
     state: &AppState,
     form: BookSearchForm,

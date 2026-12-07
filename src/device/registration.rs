@@ -11,6 +11,8 @@ use crate::{
 pub struct DeviceRegistrationRequest {
     name: String,
     device_type: DeviceType,
+    #[serde(default)]
+    subscribe_to_all_books: bool,
 }
 
 pub async fn register_device_handler(
@@ -20,14 +22,13 @@ pub async fn register_device_handler(
     let mut key = [0u8; 8];
     rand::fill(&mut key);
 
-    let sync_key = hex::encode(key);
-
     let mut device = Device {
         id: None,
         name: request.name,
         sync_key: hex::encode(key),
         device_type: Some(request.device_type),
         subscribed_books: vec![],
+        subscribed_to_all_books: request.subscribe_to_all_books,
     };
 
     state.mongodb.devices.insert(&mut device).await?;

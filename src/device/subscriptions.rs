@@ -99,3 +99,33 @@ pub(crate) async fn subscribe_to_all_books_handler(
         Ok(StatusCode::NOT_FOUND)
     }
 }
+
+#[derive(Debug, Deserialize)]
+pub(crate) struct SetSubscribeToAllRequest {
+    subscribed_to_all_books: bool,
+}
+
+pub(crate) async fn set_subscribed_to_all_books_handler(
+    extract::State(state): extract::State<AppState>,
+    extract::Path(id): extract::Path<String>,
+    Json(request): Json<SetSubscribeToAllRequest>,
+) -> Result<StatusCode, AppError> {
+    let device_id = ObjectId::parse_str(&id).map_err(|_| AppError::InvalidObjectId)?;
+
+    let updated = state
+        .mongodb
+        .devices
+        .set_subscribed_to_all_books(device_id, request.subscribed_to_all_books)
+        .await?;
+
+    if updated {
+        debug!(
+            device_id = %device_id,
+            subscribed_to_all_books = request.subscribed_to_all_books,
+            "Updated device subscribed_to_all_books flag"
+        );
+        Ok(StatusCode::NO_CONTENT)
+    } else {
+        Ok(StatusCode::NOT_FOUND)
+    }
+}

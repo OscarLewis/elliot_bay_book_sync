@@ -5,6 +5,7 @@ mod registration;
 mod subscriptions;
 use crate::{AppState, error::AppError};
 pub(crate) use registration::register_device_handler;
+pub(crate) use subscriptions::set_subscribed_to_all_books_handler;
 pub(crate) use subscriptions::subscribe_book_handler;
 pub(crate) use subscriptions::subscribe_to_all_books_handler;
 pub(crate) use subscriptions::unsubscribe_book_handler;
@@ -29,6 +30,9 @@ pub struct Device {
     pub device_type: Option<DeviceType>,
     #[serde(default, serialize_with = "serialize_object_ids_vec")]
     pub subscribed_books: Vec<ObjectId>,
+    #[serde(default)]
+    // TODO finish implementing this to fire on every scan so that they stay subscribed to all books
+    pub subscribed_to_all_books: bool,
 }
 
 fn serialize_object_id<S>(id: &Option<ObjectId>, serializer: S) -> Result<S::Ok, S::Error>
