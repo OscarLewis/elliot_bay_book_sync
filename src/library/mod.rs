@@ -1,4 +1,26 @@
 pub mod book;
 pub mod kepubify;
+mod library_list_handler;
 pub mod sync;
 pub mod upload;
+pub use library_list_handler::library_list_handler;
+use serde::Deserialize;
+
+#[derive(Debug, Clone, Copy, Default, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SortBy {
+    #[default]
+    Title,
+    Series,
+    Author,
+}
+
+impl SortBy {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Title => "title",
+            Self::Series => "series",
+            Self::Author => "author",
+        }
+    }
+}

@@ -1,12 +1,16 @@
 use std::path::Path;
 
-use crate::{error::AppError, library::book::Book, metadata::editing::BookMetadataUpdate};
+use crate::{
+    error::AppError,
+    library::{SortBy, book::Book},
+    metadata::editing::BookMetadataUpdate,
+};
 use chrono::{DateTime, Utc};
 use futures_util::stream::TryStreamExt;
 use mongodb::{
     Collection, Database, IndexModel,
     bson::{self, Document, doc, oid::ObjectId},
-    options::IndexOptions,
+    options::{Collation, CollationStrength, IndexOptions},
 };
 
 #[derive(Clone)]
@@ -59,17 +63,76 @@ impl BookRepository {
         Ok(Some((id, book)))
     }
 
-    pub async fn fetch_page(&self, skip: u64, limit: i64) -> Result<(Vec<Book>, u64), AppError> {
-        let total = self.collection.count_documents(doc! {}).await?;
+    pub async fn fetch_page(
+        &self,
+        skip: u64,
+        limit: i64,
+        sort: SortBy,
+    ) -> Result<(Vec<Book>, u64), AppError> {
+        self.fetch_sorted(doc! {}, skip, limit, sort).await
+    }
+
+    pub async fn fetch_page_by_ids(
+        &self,
+        ids: &[ObjectId],
+        skip: u64,
+        limit: i64,
+        sort: SortBy,
+    ) -> Result<(Vec<Book>, u64), AppError> {
+        let filter = doc! { "_id": { "$in": ids.to_vec() } };
+        self.fetch_sorted(filter, skip, limit, sort).await
+    }
+
+    async fn fetch_sorted(
+        &self,
+        filter: Document,
+        skip: u64,
+        limit: i64,
+        sort: SortBy,
+    ) -> Result<(Vec<Book>, u64), AppError> {
+        let total = self.collection.count_documents(filter.clone()).await?;
+
+        // `_id` is the final tiebreaker so pages can't overlap or skip items.
+        let order = match sort {
+            SortBy::Title => doc! { "sort_title": 1, "_id": 1 },
+            SortBy::Series => doc! {
+                "no_series": 1, "series_name": 1, "series_position": 1,
+                "sort_title": 1, "_id": 1,
+            },
+            SortBy::Author => doc! {
+                "no_author": 1, "author": 1,
+                "series_name": 1, "series_position": 1,
+                "sort_title": 1, "_id": 1,
+            },
+        };
+
+        let pipeline = vec![
+            doc! { "$match": filter },
+            doc! { "$addFields": {
+                // Fall back to `name` for books without a title.
+                "sort_title": { "$ifNull": ["$title", "$name"] },
+                // These push books missing a series or author to the end.
+                "no_series": { "$eq": [{ "$ifNull": ["$series_name", null] }, null] },
+                "no_author": { "$eq": [{ "$ifNull": ["$author", null] }, null] },
+            }},
+            doc! { "$sort": order },
+            doc! { "$skip": skip as i64 },
+            doc! { "$limit": limit },
+            // Drop the helper fields before deserializing.
+            doc! { "$unset": ["sort_title", "no_series", "no_author"] },
+        ];
+
+        let collation = Collation::builder()
+            .locale("en")
+            .strength(CollationStrength::Secondary) // case-insensitive
+            .numeric_ordering(true) // "Book 2" before "Book 10"
+            .build();
 
         let books: Vec<Book> = self
             .collection
-            .find(doc! {})
-            // Sort must be deterministic or pages can overlap/skip items.
-            // `_id` as a tiebreaker guarantees that.
-            .sort(doc! { "name": 1, "_id": 1 })
-            .skip(skip)
-            .limit(limit)
+            .aggregate(pipeline)
+            .collation(collation)
+            .with_type::<Book>()
             .await?
             .try_collect()
             .await?;

@@ -2,7 +2,7 @@ use crate::{
     AppState,
     api::{images::image_handler_with_quality, middleware::sync_auth_middleware},
     error::AppError,
-    library::book::Book,
+    library::{SortBy, book::Book},
 };
 use axum::{
     Router,
@@ -65,6 +65,8 @@ async fn subscribed_book_ids(
 #[derive(Deserialize)]
 struct PageParams {
     page: Option<u64>,
+    #[serde(default)]
+    sort: SortBy,
 }
 
 fn esc(s: &str) -> String {
@@ -130,25 +132,28 @@ async fn all_books(
     Query(params): Query<PageParams>,
 ) -> Result<Response, AppError> {
     let page = params.page.unwrap_or(1).max(1);
-    let skip = page.saturating_sub(1).saturating_mul(PAGE_SIZE as u64);
+    let sort = params.sort;
+    let skip = page
+        .saturating_sub(1)
+        .saturating_mul(PAGE_SIZE as u64)
+        .min(i64::MAX as u64);
 
     // The legacy key sees the whole library. Device keys only see
     // books that have been subscribed to that device.
     let (books, total) = match subscribed_book_ids(&state, &token).await? {
-        None => state.mongodb.books.fetch_page(skip, PAGE_SIZE).await?,
-        Some(book_ids) => {
-            let all_books = state.mongodb.books.fetch_by_ids(&book_ids).await?;
-            let total = all_books.len() as u64;
-            // fetch_by_ids returns all matching books, so pagination
-            // happens here rather than in the database.
-            let start = usize::try_from(skip).unwrap_or(usize::MAX);
-            let books = all_books
-                .into_iter()
-                .skip(start)
-                .take(PAGE_SIZE as usize)
-                .collect();
-
-            (books, total)
+        None => {
+            state
+                .mongodb
+                .books
+                .fetch_page(skip, PAGE_SIZE, sort)
+                .await?
+        }
+        Some(ids) => {
+            state
+                .mongodb
+                .books
+                .fetch_page_by_ids(&ids, skip, PAGE_SIZE, sort)
+                .await?
         }
     };
 
@@ -168,17 +173,19 @@ async fn all_books(
     if page > 1 {
         let _ = writeln!(
             out,
-            r#"<link rel="previous" href="{base}/all?page={}" type="{ACQ_TYPE}"/>"#,
-            page - 1
+            r#"<link rel="previous" href="{base}/all?page={}&amp;sort={}" type="{ACQ_TYPE}"/>"#,
+            page - 1,
+            sort.as_str()
         );
     }
 
     // Only include a next-page link when there are more books to show.
-    if skip.saturating_add(books.len() as u64) < total as u64 {
+    if skip.saturating_add(books.len() as u64) < total {
         let _ = writeln!(
             out,
-            r#"<link rel="next" href="{base}/all?page={}" type="{ACQ_TYPE}"/>"#,
-            page + 1
+            r#"<link rel="next" href="{base}/all?page={}&amp;sort={}" type="{ACQ_TYPE}"/>"#,
+            page + 1,
+            sort.as_str()
         );
     }
 

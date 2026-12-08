@@ -12,7 +12,7 @@ use crate::{
         subscribe_book_handler, subscribe_to_all_books_handler, unsubscribe_book_handler,
     },
     error::AppError,
-    library::{book::Book, kepubify::kepubify_handler},
+    library::{book::Book, kepubify::kepubify_handler, library_list_handler},
     metadata::{
         editing::editing_routes, search_metadata_handler::search_hc_for_book_handler,
         update_meta::update_metadata,
@@ -475,93 +475,6 @@ pub async fn refresh_single_book_metadata_handler(
     });
 
     Ok(StatusCode::NO_CONTENT)
-}
-
-#[derive(Debug, Deserialize)]
-pub struct PaginationParams {
-    #[serde(default = "default_page")]
-    pub page: u64,
-    #[serde(default = "default_per_page")]
-    pub per_page: u64,
-}
-
-fn default_page() -> u64 {
-    1
-}
-fn default_per_page() -> u64 {
-    DEFAULT_PER_PAGE
-}
-
-impl PaginationParams {
-    /// Clamp user input to sane values.
-    pub fn normalized(&self) -> (u64, u64) {
-        let page = self.page.max(1);
-        let per_page = self.per_page.clamp(1, MAX_PER_PAGE);
-        (page, per_page)
-    }
-
-    pub fn skip(&self) -> u64 {
-        let (page, per_page) = self.normalized();
-        (page - 1) * per_page
-    }
-}
-
-#[derive(Debug, Serialize)]
-pub struct ListResponse<T> {
-    pub data: Vec<T>,
-    pub has_more: bool,
-    /// URI of the next page, if there is one.
-    pub next_page: Option<String>,
-    pub page: u64,
-    pub per_page: u64,
-    pub total_items: u64,
-    pub total_pages: u64,
-}
-
-impl<T> ListResponse<T> {
-    pub fn new(
-        data: Vec<T>,
-        total_items: u64,
-        params: &PaginationParams,
-        base_path: &str, // e.g. "/library/list"
-    ) -> Self {
-        let (page, per_page) = params.normalized();
-        let total_pages = total_items.div_ceil(per_page);
-        let has_more = page < total_pages;
-        let next_page =
-            has_more.then(|| format!("{base_path}?page={}&per_page={per_page}", page + 1));
-
-        Self {
-            data,
-            has_more,
-            next_page,
-            page,
-            per_page,
-            total_items,
-            total_pages,
-        }
-    }
-}
-
-/// GET `/library/list?page=1&per_page=50`
-pub async fn library_list_handler(
-    State(state): State<AppState>,
-    Query(params): Query<PaginationParams>,
-) -> Result<Json<ListResponse<Book>>, AppError> {
-    let (_, per_page) = params.normalized();
-
-    let (books, total) = state
-        .mongodb
-        .books
-        .fetch_page(params.skip(), per_page as i64)
-        .await?;
-
-    Ok(Json(ListResponse::new(
-        books,
-        total,
-        &params,
-        "/library/list",
-    )))
 }
 
 #[cfg(test)]
