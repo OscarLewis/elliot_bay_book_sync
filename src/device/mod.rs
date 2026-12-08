@@ -19,46 +19,48 @@ pub enum DeviceType {
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct Device {
-    #[serde(
-        rename = "_id",
-        skip_serializing_if = "Option::is_none",
-        serialize_with = "serialize_object_id"
-    )]
+    #[serde(rename = "_id", skip_serializing_if = "Option::is_none")]
     pub id: Option<ObjectId>,
     pub name: String,
     pub sync_key: String,
     pub device_type: Option<DeviceType>,
-    #[serde(default, serialize_with = "serialize_object_ids_vec")]
+    #[serde(default)]
     pub subscribed_books: Vec<ObjectId>,
     #[serde(default)]
     // TODO finish implementing this to fire on every scan so that they stay subscribed to all books
     pub subscribed_to_all_books: bool,
 }
 
-fn serialize_object_id<S>(id: &Option<ObjectId>, serializer: S) -> Result<S::Ok, S::Error>
-where
-    S: serde::Serializer,
-{
-    match id {
-        Some(id) => serializer.serialize_str(&id.to_hex()),
-        None => serializer.serialize_none(),
-    }
+#[derive(Debug, Serialize)]
+pub struct DeviceResponse {
+    #[serde(rename = "_id")]
+    pub id: Option<String>,
+    pub name: String,
+    pub sync_key: String,
+    pub device_type: Option<DeviceType>,
+    pub subscribed_books: Vec<String>,
+    pub subscribed_to_all_books: bool,
 }
 
-fn serialize_object_ids_vec<S>(ids: &[ObjectId], serializer: S) -> Result<S::Ok, S::Error>
-where
-    S: serde::Serializer,
-{
-    ids.iter()
-        .map(|id| id.to_hex())
-        .collect::<Vec<_>>()
-        .serialize(serializer)
+impl From<Device> for DeviceResponse {
+    fn from(d: Device) -> Self {
+        Self {
+            id: d.id.map(|id| id.to_hex()),
+            name: d.name,
+            sync_key: d.sync_key,
+            device_type: d.device_type,
+            subscribed_books: d.subscribed_books.iter().map(|id| id.to_hex()).collect(),
+            subscribed_to_all_books: d.subscribed_to_all_books,
+        }
+    }
 }
 
 pub(crate) async fn get_devices(
     extract::State(state): extract::State<AppState>,
-) -> Result<Json<Vec<Device>>, AppError> {
+) -> Result<Json<Vec<DeviceResponse>>, AppError> {
     let devices = state.mongodb.devices.fetch_all().await?;
 
-    Ok(Json(devices))
+    Ok(Json(
+        devices.into_iter().map(DeviceResponse::from).collect(),
+    ))
 }
