@@ -8,6 +8,7 @@ use crate::{
     AppState,
     api::book_info::BookInfoResponse,
     error::AppError,
+    library::upload::upload_book_handler,
     metadata::editing::{
         edit_patch::Patch, reconcile_metadata_with_slug::reconcile_book_with_hc,
         replace_cover_img::upload_cover_img_handler,
@@ -27,15 +28,22 @@ pub(crate) fn editing_routes(state: AppState) -> Router<AppState> {
     Router::new()
         .route("/books/{id}/metadata", patch(edit_metadata_handler))
         .route("/books/{id}/reconcile", post(reconcile_book_with_hc))
-        .merge(img_upload_routes(state.clone()))
+        .merge(upload_routes(state.clone()))
         .with_state(state)
 }
 
-pub(crate) fn img_upload_routes(state: AppState) -> Router<AppState> {
+pub(crate) fn upload_routes(state: AppState) -> Router<AppState> {
     Router::new()
-        .route("/books/{id}/cover/upload", post(upload_cover_img_handler))
-        // axum's default body limit is 2 MB; raise it for cover images.
-        .layer(DefaultBodyLimit::max(10 * 1024 * 1024))
+        .route(
+            "/books/{id}/cover/upload",
+            post(upload_cover_img_handler).layer(DefaultBodyLimit::max(10 * 1024 * 1024)),
+        )
+        .route(
+            "/books/upload",
+            post(upload_book_handler)
+                // ebooks with lots of images can be large
+                .layer(DefaultBodyLimit::max(200 * 1024 * 1024)),
+        )
         .with_state(state)
 }
 

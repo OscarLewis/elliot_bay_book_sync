@@ -57,6 +57,28 @@ pub async fn kepubify_book(
     tokio::spawn(convert(books, kepubify, id).instrument(Span::current())).await?
 }
 
+pub(crate) async fn run_kepubify(
+    kepubify: &Path,
+    source: &Path,
+    output: &Path,
+) -> Result<(), KepubifyError> {
+    let exec = Exec::cmd(kepubify)
+        .arg("-o")
+        .arg(output)
+        .arg(source)
+        .stderr(Redirection::Merge);
+
+    debug!(binary = %kepubify.display(), output = %output.display(), "Running kepubify");
+
+    // subprocess blocks, so keep it off the async workers
+    let result = tokio::task::spawn_blocking(move || exec.capture()).await??;
+    if !result.success() {
+        return Err(KepubifyError::Conversion(result.stdout_str()));
+    }
+    debug!(output = %result.stdout_str(), "kepubify finished");
+    Ok(())
+}
+
 #[instrument(name = "kepubify", skip(books, kepubify, id), fields(book_id = %id), err)]
 async fn convert(
     books: BookRepository,
@@ -108,20 +130,7 @@ async fn install(
     temp: &Path,
     target: &Path,
 ) -> Result<(), KepubifyError> {
-    let exec = Exec::cmd(kepubify)
-        .arg("-o")
-        .arg(temp)
-        .arg(source)
-        .stderr(Redirection::Merge);
-
-    debug!(binary = %kepubify.display(), temp = %temp.display(), "Running kepubify");
-
-    // subprocess blocks, so keep it off the async workers
-    let output = tokio::task::spawn_blocking(move || exec.capture()).await??;
-    if !output.success() {
-        return Err(KepubifyError::Conversion(output.stdout_str()));
-    }
-    debug!(output = %output.stdout_str(), "kepubify finished");
+    run_kepubify(kepubify, source, temp).await?;
 
     let meta = tokio::fs::metadata(temp).await?;
     let modified: DateTime<Utc> = meta.modified()?.into();
