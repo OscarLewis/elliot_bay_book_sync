@@ -100,17 +100,32 @@ impl BookRepository {
                 "sort_title": 1, "_id": 1,
             },
             SortBy::Author => doc! {
-                "no_author": 1, "author": 1,
+                "no_author": 1, "author_last": 1, "author": 1,
                 "series_name": 1, "series_position": 1,
                 "sort_title": 1, "_id": 1,
             },
         };
+
+        // The author's words, minus blanks and suffixes like "Jr." or "III".
+        let name_words = doc! { "$filter": {
+            "input": { "$split": [{ "$ifNull": ["$author", ""] }, " "] },
+            "as": "word",
+            "cond": { "$not": [{ "$in": [
+                { "$toLower": "$$word" },
+                ["", "jr", "jr.", "sr", "sr.", "ii", "iii", "iv", "phd", "ph.d."],
+            ]}]},
+        }};
 
         let pipeline = vec![
             doc! { "$match": filter },
             doc! { "$addFields": {
                 // Fall back to `name` for books without a title.
                 "sort_title": { "$ifNull": ["$title", "$name"] },
+                // Last remaining word, without a trailing comma ("King, Jr.").
+                "author_last": { "$trim": {
+                    "input": { "$arrayElemAt": [name_words, -1] },
+                    "chars": ",",
+                }},
                 // These push books missing a series or author to the end.
                 "no_series": { "$eq": [{ "$ifNull": ["$series_name", null] }, null] },
                 "no_author": { "$eq": [{ "$ifNull": ["$author", null] }, null] },
@@ -118,8 +133,7 @@ impl BookRepository {
             doc! { "$sort": order },
             doc! { "$skip": skip as i64 },
             doc! { "$limit": limit },
-            // Drop the helper fields before deserializing.
-            doc! { "$unset": ["sort_title", "no_series", "no_author"] },
+            doc! { "$unset": ["sort_title", "author_last", "no_series", "no_author"] },
         ];
 
         let collation = Collation::builder()
