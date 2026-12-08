@@ -19,6 +19,7 @@ use serde::Deserialize;
 use std::fmt::Write;
 use tower::ServiceExt;
 use tower_http::services::ServeFile;
+use tracing::debug;
 
 const PAGE_SIZE: i64 = 40;
 const NAV_TYPE: &str = "application/atom+xml;profile=opds-catalog;kind=navigation";
@@ -137,6 +138,8 @@ async fn all_books(
         .saturating_sub(1)
         .saturating_mul(PAGE_SIZE as u64)
         .min(i64::MAX as u64);
+
+    debug!(page, ?sort, skip, "OPDS request received");
 
     // The legacy key sees the whole library. Device keys only see
     // books that have been subscribed to that device.
@@ -262,7 +265,6 @@ fn write_entry(out: &mut String, book: &Book, base: &str) {
 }
 
 /// GET /opds/{token}/download/{book_id}
-/// GET /opds/{token}/download/{book_id}
 async fn download(
     State(state): State<AppState>,
     Path((token, book_id)): Path<(String, String)>,
@@ -292,6 +294,11 @@ async fn download(
         .and_then(|n| n.to_str())
         .ok_or_else(|| AppError::NotFound("Invalid book filename".into()))?
         .to_string();
+
+    debug!(
+        id=?book.id,
+        title=book.title, "OPDS Download request received for book"
+    );
 
     // ServeFile streams from disk and handles Range and conditional requests.
     let mut request = Request::builder()
