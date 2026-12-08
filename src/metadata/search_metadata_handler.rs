@@ -26,20 +26,22 @@ pub struct BookSearchForm {
 pub(crate) async fn search_hc_for_book_handler(
     extract::State(state): extract::State<AppState>,
     extract::Json(form): extract::Json<BookSearchForm>,
-) -> Result<Json<BookSearchResult>, AppError> {
+) -> Result<Json<Vec<BookSearchResult>>, AppError> {
     Ok(Json(search_hc_for_book(&state, form).await?))
 }
 
 #[derive(Debug, Serialize)]
 pub struct BookSearchResult {
-    pub matched_book: IntermediateBookSearchResult,
-    pub all_results: Vec<IntermediateBookSearchResult>,
+    #[serde(flatten)]
+    pub book: IntermediateBookSearchResult,
+    pub is_best_match: bool,
 }
+// TODO Order matches by priority with the best result first - flag it in response no need for this weird json {} {}
 
 pub(crate) async fn search_hc_for_book(
     state: &AppState,
     form: BookSearchForm,
-) -> Result<BookSearchResult, AppError> {
+) -> Result<Vec<BookSearchResult>, AppError> {
     let Some(token) = state.hardcover_api_token.as_deref() else {
         return Err(AppError::Internal(
             "Hardcover API token not set".to_string(),
@@ -60,13 +62,22 @@ pub(crate) async fn search_hc_for_book(
     };
 
     let title = form.title.unwrap_or_default();
-    let results = fetch_metadata_for_book(token, &title, &metadata).await?;
-    let matched_book = match_metadata_for_book(&title, results.clone(), &metadata).await?;
+    let mut results = fetch_metadata_for_book(token, &title, &metadata).await?;
+    let best = match_metadata_for_book(&title, results.clone(), &metadata).await?;
 
-    debug!(?matched_book, "Matched Hardcover search result for book");
+    debug!(?best, "Matched Hardcover search result for book");
 
-    Ok(BookSearchResult {
-        matched_book,
-        all_results: results,
-    })
+    // Drop the best match from the list so it isn't returned twice
+    results.retain(|book| book.id != best.id);
+
+    let best = BookSearchResult {
+        book: best,
+        is_best_match: true,
+    };
+    let others = results.into_iter().map(|book| BookSearchResult {
+        book,
+        is_best_match: false,
+    });
+
+    Ok(std::iter::once(best).chain(others).collect())
 }
