@@ -1,6 +1,6 @@
 use crate::{
     api::{
-        book_info::book_info_handler,
+        book_info::{book_editions_info_handler, book_info_handler},
         images::image_handler_with_quality,
         init_resources::{Resources, patch_kobo_resources},
         middleware::sync_auth_middleware,
@@ -178,6 +178,7 @@ pub fn app(state: AppState) -> Router {
             post(refresh_single_book_metadata_handler),
         )
         .route("/books/{book_id}", get(book_info_handler))
+        .route("/books/{book_id}/editions", get(book_editions_info_handler))
         .route("/books/{id}/kepubify", post(kepubify_handler))
         .route("/metadata/search", post(search_hc_for_book_handler))
         .route("/device/register", post(register_device_handler))

@@ -89,6 +89,9 @@ pub enum AppError {
 
     #[error(transparent)]
     Kepubify(#[from] KepubifyError),
+
+    #[error("invalid id: {0} does not fit in an i64")]
+    InvalidId(u64),
 }
 
 impl IntoResponse for AppError {
@@ -104,6 +107,7 @@ impl IntoResponse for AppError {
             | AppError::Askama(_)
             | AppError::Reqwest(_) => StatusCode::INTERNAL_SERVER_ERROR,
             AppError::Json(_) => StatusCode::BAD_REQUEST,
+            AppError::InvalidId(_) => StatusCode::BAD_REQUEST,
             AppError::Uuid(_) => StatusCode::BAD_REQUEST,
             AppError::Io(_) => StatusCode::INTERNAL_SERVER_ERROR,
             AppError::InvalidPath(_) => StatusCode::BAD_REQUEST,

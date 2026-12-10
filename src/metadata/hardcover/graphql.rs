@@ -35,6 +35,15 @@ mod scalars {
 #[derive(GraphQLQuery)]
 #[graphql(
     schema_path = "queries/schema.json",
+    query_path = "queries/book_by_pk_with_editions.graphql",
+    custom_scalars_module = "scalars",
+    response_derives = "Serialize"
+)]
+pub struct BookWithEditionsByPK;
+
+#[derive(GraphQLQuery)]
+#[graphql(
+    schema_path = "queries/schema.json",
     query_path = "queries/book_by_pk.graphql",
     custom_scalars_module = "scalars",
     response_derives = "Serialize"
@@ -109,6 +118,40 @@ pub async fn search_books_query(
 
     // Extract the inner `search` field directly
     Ok(response.data.and_then(|d| d.search))
+}
+
+pub type HardcoverBookWithEditions = book_with_editions_by_pk::BookWithEditionsByPkBooksByPk;
+
+pub async fn book_with_editions_by_pk_query(
+    authorization_token: &str,
+    id: u64,
+) -> Result<Option<HardcoverBookWithEditions>, AppError> {
+    let id = i64::try_from(id).map_err(|_| AppError::InvalidId(id))?;
+    let client = Client::new();
+
+    let variables = book_with_editions_by_pk::Variables { id };
+
+    let request_body = BookWithEditionsByPK::build_query(variables);
+
+    let response = client
+        .post("https://api.hardcover.app/v1/graphql")
+        .bearer_auth(authorization_token)
+        .json(&request_body)
+        .send()
+        .await?
+        .error_for_status()?;
+
+    let response = response
+        .json::<graphql_client::Response<book_with_editions_by_pk::ResponseData>>()
+        .await?;
+
+    trace!(?response.errors, "Hardcover response");
+
+    let Some(data) = response.data else {
+        return Ok(None);
+    };
+
+    Ok(data.books_by_pk)
 }
 
 #[cfg(test)]
