@@ -54,6 +54,8 @@ pub struct Book {
     pub reading_state: Option<ReadingStateDocument>,
     #[serde(default, with = "bson_chrono_datetime")]
     pub file_modified_at: DateTime<Utc>,
+    #[serde(default)]
+    pub openlibrary_work: Option<String>,
 }
 
 impl Default for Book {
@@ -89,6 +91,7 @@ impl Book {
             created_at: None,
             reading_state: None,
             file_modified_at: Utc::now(),
+            openlibrary_work: None,
         }
     }
 

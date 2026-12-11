@@ -1,6 +1,9 @@
 use crate::{
     api::{
-        book_info::{book_editions_info_handler, book_info_handler},
+        book_info::{
+            book_info_handler, hc_book_editions_info_handler,
+            openlibrary_book_editions_info_handler,
+        },
         images::image_handler_with_quality,
         init_resources::{Resources, patch_kobo_resources},
         middleware::sync_auth_middleware,
@@ -14,7 +17,11 @@ use crate::{
     error::AppError,
     library::{book::Book, kepubify::kepubify_handler, library_list_handler},
     metadata::{
-        editing::editing_routes, search_metadata_handler::search_hc_for_book_handler,
+        editing::editing_routes,
+        openlibrary,
+        search_metadata_handler::{
+            search_hc_for_book_handler, search_openlibrary_for_book_handler,
+        },
         update_meta::update_metadata,
     },
     scan::scanner::{ScanResponse, run_library_scan},
@@ -71,6 +78,7 @@ pub struct AppState {
     /// Shared application configuration settings.
     pub config: Arc<AppConfig>,
     pub req_client: reqwest::Client,
+    pub openlibrary_client: openlibrary::OpenLibrary,
     pub mongodb: Arc<MongoDatabase>,
     pub hardcover_api_token: Option<String>,
     pub kepubify_path: Option<Arc<Path>>,
@@ -103,10 +111,14 @@ impl AppState {
             config.proxy_kobo_store,
         );
 
+        let open_library = openlibrary::OpenLibrary::new("ebbooks/0.1 (you@example.com)")
+            .expect("failed to build Open Library client");
+
         AppState {
             mongodb: Arc::new(mongodb),
             config,
             req_client: client,
+            openlibrary_client: open_library,
             hardcover_api_token,
             kobo_resources: Arc::new(Mutex::new(kobo_resources)),
             patched_resources: Arc::new(Mutex::new(patched_resources)),
@@ -178,9 +190,20 @@ pub fn app(state: AppState) -> Router {
             post(refresh_single_book_metadata_handler),
         )
         .route("/books/{book_id}", get(book_info_handler))
-        .route("/books/{book_id}/editions", get(book_editions_info_handler))
+        .route(
+            "/books/{book_id}/editions/openlibrary",
+            get(openlibrary_book_editions_info_handler),
+        )
+        .route(
+            "/books/{book_id}/editions",
+            get(hc_book_editions_info_handler),
+        )
         .route("/books/{id}/kepubify", post(kepubify_handler))
         .route("/metadata/search", post(search_hc_for_book_handler))
+        .route(
+            "/metadata/search/openlibrary",
+            post(search_openlibrary_for_book_handler),
+        )
         .route("/device/register", post(register_device_handler))
         .route(
             "/device/{id}/subscriptions",
@@ -483,6 +506,7 @@ pub mod test_helpers {
     use crate::api::init_resources::{Resources, patch_kobo_resources};
     use crate::database::MongoDatabase;
     use crate::error::AppError;
+    use crate::metadata::openlibrary;
     // adjust to actual module path
     use crate::{AppState, app, config::AppConfig};
     use axum::body::Body;
@@ -552,9 +576,13 @@ pub mod test_helpers {
                 }
             };
 
+            let open_library = openlibrary::OpenLibrary::new("ebbooks/0.1 (you@example.com)")
+                .expect("failed to build Open Library client");
+
             let state = AppState {
                 config: Arc::new(config),
                 req_client: reqwest::Client::new(),
+                openlibrary_client: open_library,
                 mongodb: Arc::new(mongodb.clone()),
                 hardcover_api_token: None,
                 kobo_resources: Arc::new(Mutex::new(kobo_resources)),

@@ -4,11 +4,14 @@ use crate::{
     AppState,
     error::AppError,
     library::book::Book,
-    metadata::{HardcoverBookWithEditions, book_with_editions_by_pk_query},
+    metadata::{
+        HardcoverBookWithEditions, book_with_editions_by_pk_query, openlibrary::EditionsResponse,
+    },
 };
 use axum::{Json, extract};
+use futures::{StreamExt, stream};
 use mongodb::bson::oid::ObjectId;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Serialize)]
 pub(crate) struct BookInfoResponse {
@@ -27,6 +30,7 @@ pub(crate) struct BookInfoResponse {
     pub path: String,
     pub has_image: bool,
     pub has_metadata: bool,
+    pub openlibrary_work: Option<String>,
 }
 
 impl From<Book> for BookInfoResponse {
@@ -47,6 +51,7 @@ impl From<Book> for BookInfoResponse {
             path: book.path.to_string_lossy().into_owned(),
             has_image: book.has_image,
             has_metadata: book.has_metadata,
+            openlibrary_work: book.openlibrary_work,
         }
     }
 }
@@ -83,6 +88,7 @@ pub(crate) struct DefaultEditionResponse {
 
 #[derive(Debug, Serialize)]
 pub(crate) struct EditionResponse {
+    #[serde(rename = "hc_edition_id")]
     pub id: i64,
     pub isbn_13: Option<String>,
     pub isbn_10: Option<String>,
@@ -128,7 +134,7 @@ impl From<HardcoverBookWithEditions> for BookEditionsResponse {
     }
 }
 
-pub(crate) async fn book_editions_info_handler(
+pub(crate) async fn hc_book_editions_info_handler(
     extract::Path(book_id): extract::Path<String>,
     extract::State(state): extract::State<AppState>,
 ) -> Result<Json<BookEditionsResponse>, AppError> {
@@ -153,4 +159,55 @@ pub(crate) async fn book_editions_info_handler(
         .ok_or_else(|| AppError::NotFound(format!("Hardcover book {hc_id} not found")))?;
 
     Ok(Json(hc_book.into()))
+}
+
+#[derive(Debug, Deserialize)]
+pub(crate) struct EditionsQuery {
+    #[serde(default)]
+    sizes: bool,
+}
+
+#[axum::debug_handler]
+pub(crate) async fn openlibrary_book_editions_info_handler(
+    extract::Path(book_id): extract::Path<String>,
+    extract::Query(query): extract::Query<EditionsQuery>,
+    extract::State(state): extract::State<AppState>,
+) -> Result<Json<EditionsResponse>, AppError> {
+    let book = match ObjectId::parse_str(&book_id) {
+        Ok(oid) => state.mongodb.books.find_by_id(oid).await?,
+        Err(_) => None,
+    }
+    .ok_or_else(|| AppError::NotFound(format!("book {book_id} not found")))?;
+
+    let ol_work_id = book.openlibrary_work.ok_or_else(|| {
+        AppError::NotFound(format!("book {book_id} is missing a OpenLibrary Work ID"))
+    })?;
+    let mut editions = state
+        .openlibrary_client
+        .editions(&ol_work_id)
+        .await?
+        .ok_or_else(|| AppError::NotFound(format!("OpenLibrary work {ol_work_id} not found")))?;
+
+    if query.sizes {
+        let client = &state.openlibrary_client;
+        let futures: Vec<_> = editions
+            .entries
+            .iter()
+            .map(|edition| client.cover_size(edition))
+            .collect();
+        let sizes: Vec<Option<(u32, u32)>> = stream::iter(futures)
+            .buffered(8)
+            .map(|size| size.ok().flatten())
+            .collect()
+            .await;
+
+        for (edition, size) in editions.entries.iter_mut().zip(sizes) {
+            if let Some((width, height)) = size {
+                edition.cover_width = Some(width);
+                edition.cover_height = Some(height);
+            }
+        }
+    }
+
+    Ok(Json(editions))
 }

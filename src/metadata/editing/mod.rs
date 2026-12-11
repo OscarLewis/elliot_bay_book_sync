@@ -100,6 +100,10 @@ pub struct BookMetadataUpdate {
     pub description: Patch<String>,
     #[serde(default)]
     pub hardcover_slug: Patch<String>,
+    #[serde(default)]
+    pub hardcover_id: Patch<i64>,
+    #[serde(default)]
+    pub openlibrary_work: Patch<String>,
 }
 
 impl BookMetadataUpdate {
@@ -112,6 +116,7 @@ impl BookMetadataUpdate {
             series_name: self.series_name.trimmed(),
             description: self.description.trimmed(),
             hardcover_slug: self.hardcover_slug.trimmed(),
+            openlibrary_work: self.openlibrary_work.trimmed(),
             ..self
         }
     }
@@ -135,6 +140,10 @@ impl BookMetadataUpdate {
         self.description.apply("description", &mut set, &mut unset);
         self.hardcover_slug
             .apply("hardcover_slug", &mut set, &mut unset);
+        self.hardcover_id
+            .apply("hardcover_id", &mut set, &mut unset);
+        self.openlibrary_work
+            .apply("openlibrary_work", &mut set, &mut unset);
 
         let mut update = doc! { "$set": set };
 

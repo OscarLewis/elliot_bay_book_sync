@@ -10,6 +10,7 @@ use crate::{
         epub::parse::EpubDiskMetadata,
         fetch_meta::{IntermediateBookSearchResult, fetch_metadata_for_book},
         match_results::match_metadata_for_book,
+        openlibrary,
     },
 };
 
@@ -20,6 +21,7 @@ pub struct BookSearchForm {
     pub author: Option<String>,
     pub series: Option<String>,
     pub series_position: Option<f64>,
+    pub hardcover_id: Option<i64>,
 }
 
 #[axum::debug_handler]
@@ -42,6 +44,12 @@ pub(crate) async fn search_hc_for_book(
     state: &AppState,
     form: BookSearchForm,
 ) -> Result<Vec<BookSearchResult>, AppError> {
+    if form.hardcover_id.is_some() {
+        debug!(
+            form.hardcover_id,
+            form.title, "Hardcover search triggered with HC ID already set"
+        )
+    }
     let Some(token) = state.hardcover_api_token.as_deref() else {
         return Err(AppError::Internal(
             "Hardcover API token not set".to_string(),
@@ -80,4 +88,65 @@ pub(crate) async fn search_hc_for_book(
     });
 
     Ok(std::iter::once(best).chain(others).collect())
+}
+
+#[axum::debug_handler]
+pub(crate) async fn search_openlibrary_for_book_handler(
+    extract::State(state): extract::State<AppState>,
+    extract::Json(form): extract::Json<BookSearchForm>,
+) -> Result<Json<Vec<OpenLibraryBookResult>>, AppError> {
+    let title = form
+        .title
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    let author = form
+        .author
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+
+    if title.is_none() && author.is_none() {
+        return Err(AppError::BadRequest(
+            "at least one of title or author is required".to_string(),
+        ));
+    }
+    let res = state.openlibrary_client.search(title, author).await?;
+
+    Ok(Json(res.docs.into_iter().map(Into::into).collect()))
+}
+
+#[derive(Debug, Serialize)]
+pub struct OpenLibraryBookResult {
+    pub work_key: String,
+    pub url: String,
+    pub title: String,
+    pub subtitle: Option<String>,
+    pub authors: Vec<String>,
+    pub first_publish_year: Option<i32>,
+    pub edition_count: Option<u32>,
+    pub cover_url: Option<String>,
+    pub isbns: Vec<String>,
+    pub languages: Vec<String>,
+    pub series: Option<String>,
+    pub series_position: Option<String>,
+}
+
+impl From<openlibrary::Doc> for OpenLibraryBookResult {
+    fn from(d: openlibrary::Doc) -> Self {
+        Self {
+            url: d.url(),
+            cover_url: d.cover_url('L'),
+            work_key: d.key,
+            title: d.title,
+            subtitle: d.subtitle,
+            authors: d.author_name,
+            first_publish_year: d.first_publish_year,
+            edition_count: d.edition_count,
+            isbns: d.isbn,
+            languages: d.language,
+            series: d.series_name.into_iter().next(),
+            series_position: d.series_position.into_iter().next(),
+        }
+    }
 }

@@ -68,6 +68,25 @@ pub async fn update_metadata(
 
             book.hardcover_img_url = result.image.as_ref().and_then(|image| image.url.clone());
 
+            let openlibrary_res = state
+                .openlibrary_client
+                .search(metadata.title.as_deref(), metadata.author.as_deref())
+                .await?;
+
+            let openlibrary_title = openlibrary_res.docs.first().map(|d| d.title.clone());
+
+            book.openlibrary_work = openlibrary_res
+                .docs
+                .first()
+                .map(|d| d.key.trim_start_matches("/works/").to_string());
+
+            debug!(
+                title = book.title,
+                openlibrary_title = openlibrary_title,
+                openlibrary_work = book.openlibrary_work,
+                "OpenLibrary work found for book"
+            );
+
             book.author = metadata
                 .author
                 .as_deref()

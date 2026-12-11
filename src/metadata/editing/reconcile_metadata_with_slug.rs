@@ -18,6 +18,7 @@ use tracing::debug;
 pub struct BookReconcileForm {
     pub hardcover_id: Option<u64>,
 }
+
 #[axum::debug_handler]
 pub async fn reconcile_book_with_hc(
     extract::State(state): extract::State<AppState>,
@@ -47,6 +48,11 @@ pub async fn reconcile_book_with_hc(
     let Some(mut book) = state.mongodb.books.find_by_id(book_id).await? else {
         return Err(AppError::NotFound(format!("Book not found: {book_id}")));
     };
+
+    debug!(
+        hc_book_id,
+        ?book.id, book.title, "Reconciliation request received for"
+    );
 
     let before = book.clone();
 
