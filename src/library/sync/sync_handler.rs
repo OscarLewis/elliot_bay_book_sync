@@ -40,6 +40,8 @@ pub async fn library_sync_handler(
     let url_format = get_download_url_format_for_book(&state.config.base_url, &token);
     debug!(url_format, "Download link format");
 
+    // TODO Synced books should be intertwined with subscribed books for a device with device_type = 'kobo'
+    // Users should have the ability to delete syncs from the sync history for a given book to resync that book (or stop it from re-syncing maybe, need to better document interaction)
     let synced_books = state.mongodb.syncs.fetch_all().await?;
 
     let books = if token == state.config.ebbooks_auth_key {

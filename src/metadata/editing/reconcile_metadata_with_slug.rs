@@ -99,6 +99,18 @@ pub async fn reconcile_book_with_hc(
         book.has_image = true;
     }
 
+    let openlibrary_res = state
+        .openlibrary_client
+        .search(book.title.as_deref(), book.author.as_deref())
+        .await?;
+
+    let openlibrary_title = openlibrary_res.docs.first().map(|d| d.title.clone());
+
+    book.openlibrary_work = openlibrary_res
+        .docs
+        .first()
+        .map(|d| d.key.trim_start_matches("/works/").to_string());
+
     state.mongodb.books.update(book_id, &book).await?;
 
     Ok(StatusCode::OK.into_response())
