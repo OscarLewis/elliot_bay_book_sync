@@ -2,7 +2,7 @@ use crate::{
     api::{
         book_info::{
             book_info_handler, hc_book_editions_info_handler,
-            openlibrary_book_editions_info_handler,
+            openlibrary_book_editions_info_handler, recent_books_info_handler,
         },
         images::image_handler_with_quality,
         init_resources::{Resources, patch_kobo_resources},
@@ -182,6 +182,7 @@ pub fn app(state: AppState) -> Router {
     let admin = Router::new()
         .route("/scan", post(scan_handler))
         .route("/library/info", get(library_info_handler))
+        .route("/library/info/recent", get(recent_books_info_handler))
         .route("/library/list", get(library_list_handler))
         .route("/metadata/refresh", post(refresh_metadata_handler))
         .route("/health", get(health_check_handler))

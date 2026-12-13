@@ -72,6 +72,22 @@ impl BookRepository {
         self.fetch_sorted(doc! {}, skip, limit, sort).await
     }
 
+    /// Returns the `n` most recently added books, newest `first_seen` first.
+    ///
+    /// Books without a `first_seen` sort last (Mongo treats missing as lowest).
+    pub async fn fetch_recent(&self, n: i64) -> Result<Vec<Book>, AppError> {
+        let books: Vec<Book> = self
+            .collection
+            .find(doc! {})
+            .sort(doc! { "first_seen": -1, "_id": -1 })
+            .limit(n)
+            .await?
+            .try_collect()
+            .await?;
+
+        Ok(books)
+    }
+
     pub async fn fetch_page_by_ids(
         &self,
         ids: &[ObjectId],

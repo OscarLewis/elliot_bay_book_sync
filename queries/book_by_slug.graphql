@@ -1,0 +1,26 @@
+query BookBySlug($slug: String) {
+  books(where: {slug: {_eq: $slug}}) {
+    id
+    slug
+    title
+    description
+    image {
+      id
+      url
+    }
+    contributions(order_by: { id: asc }) {
+    contribution
+      author {
+        id
+        name
+      }
+    }
+    featured_book_series {
+      position
+      series {
+        id
+        name
+      }
+    }
+  }
+}

@@ -7,11 +7,37 @@ use crate::{
     library::{SortBy, book::Book},
 };
 
+#[derive(Serialize)]
+pub struct LibraryBookResponse {
+    #[serde(rename = "_id")]
+    id: Option<String>,
+    name: String,
+    title: Option<String>,
+    author: Option<String>,
+    has_image: bool,
+    series_name: Option<String>,
+    series_position: Option<f64>,
+}
+
+impl From<Book> for LibraryBookResponse {
+    fn from(book: Book) -> Self {
+        Self {
+            id: book.id.map(|id| id.to_hex()),
+            name: book.name,
+            title: book.title,
+            author: book.author,
+            has_image: book.has_image,
+            series_name: book.series_name,
+            series_position: book.series_position,
+        }
+    }
+}
+
 /// GET `/library/list?page=1&per_page=50&sort=title`
 pub async fn library_list_handler(
     extract::State(state): extract::State<AppState>,
     extract::Query(params): extract::Query<PaginationParams>,
-) -> Result<Json<ListResponse<Book>>, AppError> {
+) -> Result<Json<ListResponse<LibraryBookResponse>>, AppError> {
     let (_, per_page) = params.normalized();
 
     let (books, total) = state
@@ -21,7 +47,7 @@ pub async fn library_list_handler(
         .await?;
 
     Ok(Json(ListResponse::new(
-        books,
+        books.into_iter().map(LibraryBookResponse::from).collect(),
         total,
         &params,
         "/library/list",

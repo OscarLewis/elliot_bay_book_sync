@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use crate::{
     AppState,
     error::AppError,
@@ -8,22 +10,17 @@ use crate::{
     },
 };
 use axum::{
-    Router,
+    Json, Router,
     extract::{self, DefaultBodyLimit, Multipart},
     http::StatusCode,
     routing::post,
 };
 use image::{DynamicImage, ImageFormat};
 use mongodb::bson::oid::ObjectId;
-use tracing::{error, info};
+use serde::Deserialize;
+use tracing::{debug, error, info};
 
-pub(crate) async fn replace_cover_img_with_hc(
-    state: AppState,
-    book_id: ObjectId,
-) -> Result<(), AppError> {
-    // TODO: Fetch and download the hardcover image from book.hardcover_img_url and replace the local cover image. Convert to webp if necessary.
-    Ok(())
-}
+const MAX_COVER_BYTES: usize = 10 * 1024 * 1024;
 
 #[axum::debug_handler]
 pub(crate) async fn upload_cover_img_handler(
@@ -111,4 +108,125 @@ async fn save_cover(
     }
 
     Ok(())
+}
+
+#[derive(Deserialize)]
+pub(crate) struct CoverUrlRequest {
+    url: String,
+}
+
+const ALLOWED_HOSTS: [&str; 2] = ["archive.org", "hardcover.app"];
+
+/// True for the allowed domains and their subdomains.
+fn is_allowed_url(url: &reqwest::Url) -> bool {
+    matches!(url.scheme(), "http" | "https")
+        && url.host_str().is_some_and(|host| {
+            ALLOWED_HOSTS.iter().any(|allowed| {
+                host == *allowed
+                    || host
+                        .strip_suffix(allowed)
+                        .is_some_and(|prefix| prefix.ends_with('.'))
+            })
+        })
+}
+
+#[axum::debug_handler]
+pub(crate) async fn set_cover_from_url_handler(
+    extract::State(state): extract::State<AppState>,
+    extract::Path(id): extract::Path<String>,
+    Json(request): Json<CoverUrlRequest>,
+) -> Result<StatusCode, (StatusCode, String)> {
+    let book_id = ObjectId::parse_str(&id)
+        .map_err(|_| (StatusCode::BAD_REQUEST, format!("invalid book id: {id}")))?;
+
+    let url = reqwest::Url::parse(&request.url)
+        .map_err(|e| (StatusCode::BAD_REQUEST, format!("invalid url: {e}")))?;
+
+    if !is_allowed_url(&url) {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "url must be from archive.org or hardcover.app".to_string(),
+        ));
+    }
+
+    debug!(
+        book_id = id,
+        %url, "Attempting to set cover for book from URL"
+    );
+
+    let bytes = download_capped(&state.req_client, url).await?;
+
+    // Decoding is the real check that this is an image.
+    // Content-Type headers can be missing or wrong.
+    let image = image::load_from_memory(&bytes).map_err(|e| {
+        (
+            StatusCode::BAD_REQUEST,
+            format!("url did not return a valid image: {e}"),
+        )
+    })?;
+
+    save_cover(&state, book_id, image).await.map_err(|e| {
+        error!(?e, %book_id, "Failed to save cover from url");
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "failed to save cover image".to_string(),
+        )
+    })?;
+
+    info!(%book_id, size_bytes = bytes.len(), "Replaced cover from url");
+
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Fetches `url`, giving up if the body exceeds `MAX_COVER_BYTES`.
+async fn download_capped(
+    client: &reqwest::Client,
+    url: reqwest::Url,
+) -> Result<Vec<u8>, (StatusCode, String)> {
+    let fetch_failed = |e: reqwest::Error| {
+        (
+            StatusCode::BAD_GATEWAY,
+            format!("failed to fetch image: {e}"),
+        )
+    };
+    let too_large = || {
+        (
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "image is too large".to_string(),
+        )
+    };
+
+    let mut response = client
+        .get(url)
+        .timeout(Duration::from_secs(15))
+        .send()
+        .await
+        .and_then(reqwest::Response::error_for_status)
+        .map_err(fetch_failed)?;
+
+    // Reject early if the server declares an oversized body.
+    if response
+        .content_length()
+        .is_some_and(|len| len > MAX_COVER_BYTES as u64)
+    {
+        return Err(too_large());
+    }
+
+    if !is_allowed_url(response.url()) {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "url redirected to a disallowed host".to_string(),
+        ));
+    }
+
+    // Content-Length can be absent, so enforce the cap while reading too.
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(fetch_failed)? {
+        if bytes.len() + chunk.len() > MAX_COVER_BYTES {
+            return Err(too_large());
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+
+    Ok(bytes)
 }

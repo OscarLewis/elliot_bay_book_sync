@@ -73,7 +73,7 @@ pub async fn scan_library(scan_dir: &Path) -> Result<Vec<Book>, AppError> {
             if path.is_file() {
                 let is_supported = matches!(path.extension(), Some(ext) if ext == "epub" || ext == "kepub")
                     || (
-                        // Check to see if a file as a title like 'Book Name.kepub.epub' - that's supported just fine
+                        // Check to see if a file has a title like 'Book Name.kepub.epub' - that's supported just fine
                         path.file_stem()
                             .and_then(|stem| Path::new(stem).extension())
                             .is_some_and(|ext| ext == "kepub")

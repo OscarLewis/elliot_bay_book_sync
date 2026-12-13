@@ -10,8 +10,9 @@ use crate::{
     error::AppError,
     library::upload::upload_book_handler,
     metadata::editing::{
-        edit_patch::Patch, reconcile_metadata_with_slug::reconcile_book_with_hc,
-        replace_cover_img::upload_cover_img_handler,
+        edit_patch::Patch,
+        reconcile_metadata_with_slug::reconcile_book_with_hc_handler,
+        replace_cover_img::{set_cover_from_url_handler, upload_cover_img_handler},
     },
 };
 use axum::{
@@ -27,7 +28,10 @@ use serde::Deserialize;
 pub(crate) fn editing_routes(state: AppState) -> Router<AppState> {
     Router::new()
         .route("/books/{id}/metadata", patch(edit_metadata_handler))
-        .route("/books/{id}/reconcile", post(reconcile_book_with_hc))
+        .route(
+            "/books/{id}/reconcile",
+            post(reconcile_book_with_hc_handler),
+        )
         .merge(upload_routes(state.clone()))
         .with_state(state)
 }
@@ -37,6 +41,10 @@ pub(crate) fn upload_routes(state: AppState) -> Router<AppState> {
         .route(
             "/books/{id}/cover/upload",
             post(upload_cover_img_handler).layer(DefaultBodyLimit::max(10 * 1024 * 1024)),
+        )
+        .route(
+            "/books/{id}/cover/url",
+            post(set_cover_from_url_handler).layer(DefaultBodyLimit::max(10 * 1024 * 1024)),
         )
         .route(
             "/books/upload",

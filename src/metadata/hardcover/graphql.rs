@@ -59,6 +59,50 @@ pub struct BookByPK;
 )]
 pub struct SearchBooks;
 
+#[derive(GraphQLQuery)]
+#[graphql(
+    schema_path = "queries/schema.json",
+    query_path = "queries/book_by_slug.graphql",
+    custom_scalars_module = "scalars",
+    response_derives = "Serialize"
+)]
+pub struct BookBySlug;
+
+// TODO hook this into reconcile flow
+pub type HardcoverBookBySlug = book_by_slug::BookBySlugBooks;
+pub async fn book_by_slug_query(
+    authorization_token: &str,
+    slug: &str,
+) -> Result<Option<HardcoverBookBySlug>, AppError> {
+    let client = Client::new();
+
+    let variables = book_by_slug::Variables {
+        slug: Some(slug.to_string()),
+    };
+
+    let request_body = BookBySlug::build_query(variables);
+
+    let response = client
+        .post("https://api.hardcover.app/v1/graphql")
+        .bearer_auth(authorization_token)
+        .json(&request_body)
+        .send()
+        .await?
+        .error_for_status()?;
+
+    let response = response
+        .json::<graphql_client::Response<book_by_slug::ResponseData>>()
+        .await?;
+
+    trace!(?response.errors, "Hardcover response");
+
+    let Some(data) = response.data else {
+        return Ok(None);
+    };
+
+    Ok(data.books.into_iter().next())
+}
+
 pub type HardcoverBookByPK = book_by_pk::BookByPkBooksByPk;
 pub async fn book_by_pk_query(
     authorization_token: &str,
@@ -121,7 +165,6 @@ pub async fn search_books_query(
 }
 
 pub type HardcoverBookWithEditions = book_with_editions_by_pk::BookWithEditionsByPkBooksByPk;
-
 pub async fn book_with_editions_by_pk_query(
     authorization_token: &str,
     id: u64,

@@ -69,6 +69,26 @@ pub(crate) async fn book_info_handler(
     Ok(Json(BookInfoResponse::from(book)))
 }
 
+#[derive(Deserialize)]
+pub(crate) struct RecentBooksQuery {
+    n: Option<i64>,
+}
+
+pub(crate) async fn recent_books_info_handler(
+    extract::State(state): extract::State<AppState>,
+    extract::Query(query): extract::Query<RecentBooksQuery>,
+) -> Result<Json<Vec<BookInfoResponse>>, AppError> {
+    let books = state
+        .mongodb
+        .books
+        .fetch_recent(query.n.unwrap_or(10))
+        .await?;
+
+    Ok(Json(
+        books.into_iter().map(BookInfoResponse::from).collect(),
+    ))
+}
+
 #[derive(Debug, Serialize)]
 pub(crate) struct EditionImageResponse {
     pub id: i64,
@@ -158,7 +178,19 @@ pub(crate) async fn hc_book_editions_info_handler(
         .await?
         .ok_or_else(|| AppError::NotFound(format!("Hardcover book {hc_id} not found")))?;
 
-    Ok(Json(hc_book.into()))
+    let mut response: BookEditionsResponse = hc_book.into();
+
+    response.editions.sort_by_key(|edition| {
+        if Some(edition.id) == response.default_ebook_edition_id {
+            0
+        } else if Some(edition.id) == response.default_cover_edition_id {
+            1
+        } else {
+            2
+        }
+    });
+
+    Ok(Json(response))
 }
 
 #[derive(Debug, Deserialize)]
