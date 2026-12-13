@@ -200,6 +200,7 @@ pub async fn library_sync_handler(
             synced_at: Utc::now(),
             last_synced_at: Utc::now(),
             entitlement_hash: Some(hash),
+            device_sync_key: Some(token.clone()),
         };
 
         state.mongodb.syncs.insert(&mut synced).await?;
@@ -235,6 +236,7 @@ pub async fn library_sync_handler(
             synced_at: Utc::now(),
             last_synced_at: Utc::now(),
             entitlement_hash: Some(hash),
+            device_sync_key: Some(token.clone()),
         };
 
         if unchanged {
