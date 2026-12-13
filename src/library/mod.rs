@@ -1,9 +1,11 @@
 pub mod book;
+mod download;
 pub mod kepubify;
 mod library_list_handler;
 pub mod polish;
 pub mod sync;
 pub mod upload;
+pub use download::library_ui_download_handler;
 pub use library_list_handler::library_list_handler;
 use serde::Deserialize;
 

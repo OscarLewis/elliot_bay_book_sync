@@ -16,7 +16,9 @@ use crate::{
         subscribe_to_all_books_handler, unsubscribe_book_handler,
     },
     error::AppError,
-    library::{book::Book, kepubify::kepubify_handler, library_list_handler},
+    library::{
+        book::Book, kepubify::kepubify_handler, library_list_handler, library_ui_download_handler,
+    },
     metadata::{
         editing::editing_routes,
         openlibrary,
@@ -197,6 +199,10 @@ pub fn app(state: AppState) -> Router {
             post(refresh_single_book_metadata_handler),
         )
         .route("/books/{book_id}", get(book_info_handler))
+        .route(
+            "/books/{book_id}/download",
+            get(library_ui_download_handler),
+        )
         .route(
             "/books/{book_id}/editions/openlibrary",
             get(openlibrary_book_editions_info_handler),
