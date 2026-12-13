@@ -11,8 +11,9 @@ use crate::{
     config::AppConfig,
     database::MongoDatabase,
     device::{
-        get_devices, register_device_handler, set_subscribed_to_all_books_handler,
-        subscribe_book_handler, subscribe_to_all_books_handler, unsubscribe_book_handler,
+        get_devices, get_subscriptions_for_device_handler, register_device_handler,
+        set_subscribed_to_all_books_handler, subscribe_book_handler,
+        subscribe_to_all_books_handler, unsubscribe_book_handler,
     },
     error::AppError,
     library::{book::Book, kepubify::kepubify_handler, library_list_handler},
@@ -208,6 +209,10 @@ pub fn app(state: AppState) -> Router {
         .route("/device/register", post(register_device_handler))
         .route(
             "/device/{id}/subscriptions",
+            get(get_subscriptions_for_device_handler),
+        )
+        .route(
+            "/device/{id}/subscriptions/manage",
             post(subscribe_book_handler).delete(unsubscribe_book_handler),
         )
         .route(

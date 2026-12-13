@@ -5,10 +5,10 @@ mod registration;
 mod subscriptions;
 use crate::{AppState, error::AppError};
 pub(crate) use registration::register_device_handler;
-pub(crate) use subscriptions::set_subscribed_to_all_books_handler;
-pub(crate) use subscriptions::subscribe_book_handler;
-pub(crate) use subscriptions::subscribe_to_all_books_handler;
-pub(crate) use subscriptions::unsubscribe_book_handler;
+pub(crate) use subscriptions::{
+    get_subscriptions_for_device_handler, set_subscribed_to_all_books_handler,
+    subscribe_book_handler, subscribe_to_all_books_handler, unsubscribe_book_handler,
+};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

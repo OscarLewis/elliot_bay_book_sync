@@ -1,9 +1,9 @@
 use axum::{Json, extract, http::StatusCode};
 use mongodb::bson::oid::ObjectId;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use tracing::debug;
 
-use crate::{AppState, error::AppError};
+use crate::{AppState, error::AppError, library::book::Book};
 
 #[derive(Debug, Deserialize)]
 pub(crate) struct SubscribeBookRequest {
@@ -138,4 +138,56 @@ pub(crate) async fn set_subscribed_to_all_books_handler(
     } else {
         Ok(StatusCode::NOT_FOUND)
     }
+}
+
+#[derive(Debug, Serialize)]
+pub(crate) struct SubscribedBookInfoResponse {
+    pub id: String,
+    pub name: String,
+    pub title: Option<String>,
+    pub author: Option<String>,
+    pub series_name: Option<String>,
+    pub series_position: Option<f64>,
+}
+
+impl From<Book> for SubscribedBookInfoResponse {
+    fn from(book: Book) -> Self {
+        Self {
+            id: book.id.map(|id| id.to_hex()).unwrap_or_default(),
+            name: book.name,
+            title: book.title,
+            author: book.author,
+            series_name: book.series_name,
+            series_position: book.series_position,
+        }
+    }
+}
+
+pub(crate) async fn get_subscriptions_for_device_handler(
+    extract::State(state): extract::State<AppState>,
+    extract::Path(id): extract::Path<String>,
+) -> Result<Json<Vec<SubscribedBookInfoResponse>>, AppError> {
+    let device_id = ObjectId::parse_str(&id).map_err(|_| AppError::InvalidObjectId)?;
+
+    let device = state
+        .mongodb
+        .devices
+        .find_by_id(device_id)
+        .await?
+        .ok_or(AppError::NotFound("Device ID not found".into()))?;
+
+    let books = state
+        .mongodb
+        .books
+        .fetch_by_ids(&device.subscribed_books)
+        .await?;
+
+    debug!(%device_id, num_subscribed_books=books.len(),"Subscriptions for device requested");
+
+    Ok(Json(
+        books
+            .into_iter()
+            .map(SubscribedBookInfoResponse::from)
+            .collect(),
+    ))
 }
