@@ -21,6 +21,7 @@ use serde::Deserialize;
 use tracing::{debug, error, info};
 
 const MAX_COVER_BYTES: usize = 10 * 1024 * 1024;
+const ALLOWED_HOSTS: [&str; 3] = ["archive.org", "hardcover.app", "openlibrary.org"];
 
 #[axum::debug_handler]
 pub(crate) async fn upload_cover_img_handler(
@@ -114,8 +115,6 @@ async fn save_cover(
 pub(crate) struct CoverUrlRequest {
     url: String,
 }
-
-const ALLOWED_HOSTS: [&str; 2] = ["archive.org", "hardcover.app"];
 
 /// True for the allowed domains and their subdomains.
 fn is_allowed_url(url: &reqwest::Url) -> bool {
