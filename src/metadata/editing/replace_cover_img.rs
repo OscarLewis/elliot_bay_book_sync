@@ -1,9 +1,12 @@
-use std::time::Duration;
+use std::{path::Path, time::Duration};
 
 use crate::{
     AppState,
     error::AppError,
-    library::book,
+    library::{
+        book,
+        polish::{PolishCoverError, replace_book_cover},
+    },
     metadata::{
         self, editing::edit_patch::Patch, epub::parse::parse_metadata_ebook,
         hardcover::graphql::book_by_pk_query,
@@ -28,12 +31,11 @@ pub(crate) async fn upload_cover_img_handler(
     extract::State(state): extract::State<AppState>,
     extract::Path(id): extract::Path<String>,
     mut multipart: Multipart,
-) -> Result<StatusCode, (StatusCode, String)> {
+) -> Result<StatusCode, AppError> {
     let bad_request =
-        |e: axum::extract::multipart::MultipartError| (StatusCode::BAD_REQUEST, e.to_string());
+        |e: axum::extract::multipart::MultipartError| AppError::BadRequest(e.to_string());
 
-    let book_id = ObjectId::parse_str(&id)
-        .map_err(|_| (StatusCode::BAD_REQUEST, format!("invalid book id: {id}")))?;
+    let book_id = ObjectId::parse_str(&id).map_err(|_| AppError::InvalidObjectId)?;
 
     // Find the field named "file"; ignore anything else in the form.
     let mut upload = None;
@@ -60,27 +62,42 @@ pub(crate) async fn upload_cover_img_handler(
     }
 
     let Some(bytes) = upload else {
-        return Err((
-            StatusCode::BAD_REQUEST,
+        return Err(AppError::BadRequest(
             "missing multipart field \"file\"".to_string(),
         ));
     };
 
     // load_from_memory sniffs the format, so jpeg/png/etc. all work.
-    let image = image::load_from_memory(&bytes).map_err(|e| {
-        (
-            StatusCode::BAD_REQUEST,
-            format!("invalid image upload: {e}"),
-        )
-    })?;
+    let image = image::load_from_memory(&bytes).map_err(AppError::Image)?;
 
     save_cover(&state, book_id, image).await.map_err(|e| {
         error!(?e, %book_id, "Failed to save uploaded cover");
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "failed to save cover image".to_string(),
-        )
+        AppError::Internal("failed to save cover image".to_string())
     })?;
+
+    if let Some(ebook_polish) = state.ebook_polish_path.clone() {
+        let book = state
+            .mongodb
+            .books
+            .find_by_id(book_id)
+            .await?
+            .ok_or_else(|| AppError::NotFound(format!("book {book_id} not found")))?;
+
+        let image_path = book
+            .image_path
+            .as_deref()
+            .map(Path::new)
+            .ok_or(PolishCoverError::NoCover)?;
+
+        replace_book_cover(
+            &state.mongodb.books,
+            book_id,
+            ebook_polish,
+            &book.path,
+            image_path,
+        )
+        .await?;
+    }
 
     Ok(StatusCode::NO_CONTENT)
 }
@@ -134,16 +151,14 @@ pub(crate) async fn set_cover_from_url_handler(
     extract::State(state): extract::State<AppState>,
     extract::Path(id): extract::Path<String>,
     Json(request): Json<CoverUrlRequest>,
-) -> Result<StatusCode, (StatusCode, String)> {
-    let book_id = ObjectId::parse_str(&id)
-        .map_err(|_| (StatusCode::BAD_REQUEST, format!("invalid book id: {id}")))?;
+) -> Result<StatusCode, AppError> {
+    let book_id = ObjectId::parse_str(&id).map_err(|_| AppError::InvalidObjectId)?;
 
     let url = reqwest::Url::parse(&request.url)
-        .map_err(|e| (StatusCode::BAD_REQUEST, format!("invalid url: {e}")))?;
+        .map_err(|e| AppError::BadRequest(format!("invalid url: {e}")))?;
 
     if !is_allowed_url(&url) {
-        return Err((
-            StatusCode::BAD_REQUEST,
+        return Err(AppError::BadRequest(
             "url must be from archive.org or hardcover.app".to_string(),
         ));
     }
@@ -157,20 +172,37 @@ pub(crate) async fn set_cover_from_url_handler(
 
     // Decoding is the real check that this is an image.
     // Content-Type headers can be missing or wrong.
-    let image = image::load_from_memory(&bytes).map_err(|e| {
-        (
-            StatusCode::BAD_REQUEST,
-            format!("url did not return a valid image: {e}"),
-        )
-    })?;
+    let image = image::load_from_memory(&bytes)
+        .map_err(|e| AppError::BadRequest(format!("url did not return a valid image: {e}")))?;
 
     save_cover(&state, book_id, image).await.map_err(|e| {
         error!(?e, %book_id, "Failed to save cover from url");
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "failed to save cover image".to_string(),
-        )
+        AppError::Internal("failed to save cover image".to_string())
     })?;
+
+    if let Some(ebook_polish) = state.ebook_polish_path.clone() {
+        let book = state
+            .mongodb
+            .books
+            .find_by_id(book_id)
+            .await?
+            .ok_or_else(|| AppError::NotFound(format!("book {book_id} not found")))?;
+
+        let image_path = book
+            .image_path
+            .as_deref()
+            .map(Path::new)
+            .ok_or(PolishCoverError::NoCover)?;
+
+        replace_book_cover(
+            &state.mongodb.books,
+            book_id,
+            ebook_polish,
+            &book.path,
+            image_path,
+        )
+        .await?;
+    }
 
     info!(%book_id, size_bytes = bytes.len(), "Replaced cover from url");
 
@@ -178,22 +210,11 @@ pub(crate) async fn set_cover_from_url_handler(
 }
 
 /// Fetches `url`, giving up if the body exceeds `MAX_COVER_BYTES`.
-async fn download_capped(
-    client: &reqwest::Client,
-    url: reqwest::Url,
-) -> Result<Vec<u8>, (StatusCode, String)> {
-    let fetch_failed = |e: reqwest::Error| {
-        (
-            StatusCode::BAD_GATEWAY,
-            format!("failed to fetch image: {e}"),
-        )
-    };
-    let too_large = || {
-        (
-            StatusCode::PAYLOAD_TOO_LARGE,
-            "image is too large".to_string(),
-        )
-    };
+async fn download_capped(client: &reqwest::Client, url: reqwest::Url) -> Result<Vec<u8>, AppError> {
+    let fetch_failed =
+        |e: reqwest::Error| AppError::BadRequest(format!("failed to fetch image: {e}"));
+
+    let too_large = || AppError::BadRequest("image is too large".to_string());
 
     let mut response = client
         .get(url)
@@ -212,8 +233,7 @@ async fn download_capped(
     }
 
     if !is_allowed_url(response.url()) {
-        return Err((
-            StatusCode::BAD_REQUEST,
+        return Err(AppError::BadRequest(
             "url redirected to a disallowed host".to_string(),
         ));
     }

@@ -8,7 +8,7 @@ use crate::{
     AppState,
     api::book_info::BookInfoResponse,
     error::AppError,
-    library::upload::upload_book_handler,
+    library::{polish::ebook_polish_replace_cover_handler, upload::upload_book_handler},
     metadata::editing::{
         edit_patch::Patch,
         reconcile_metadata_with_slug::reconcile_book_with_hc_handler,
@@ -45,6 +45,10 @@ pub(crate) fn upload_routes(state: AppState) -> Router<AppState> {
         .route(
             "/books/{id}/cover/url",
             post(set_cover_from_url_handler).layer(DefaultBodyLimit::max(10 * 1024 * 1024)),
+        )
+        .route(
+            "/books/{book_id}/cover/polish",
+            post(ebook_polish_replace_cover_handler),
         )
         .route(
             "/books/upload",

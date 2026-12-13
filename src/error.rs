@@ -4,6 +4,7 @@ use reqwest::header::InvalidHeaderValue;
 use thiserror::Error;
 
 use crate::library::kepubify::KepubifyError;
+use crate::library::polish::PolishCoverError;
 
 #[derive(Error, Debug)]
 pub enum AppError {
@@ -90,6 +91,9 @@ pub enum AppError {
     #[error(transparent)]
     Kepubify(#[from] KepubifyError),
 
+    #[error(transparent)]
+    EbookPolishCover(#[from] PolishCoverError),
+
     #[error("invalid id: {0} does not fit in an i64")]
     InvalidId(u64),
 }
@@ -131,6 +135,17 @@ impl IntoResponse for AppError {
                 | KepubifyError::Io(_)
                 | KepubifyError::Task(_)
                 | KepubifyError::Database(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            },
+            AppError::EbookPolishCover(ref err) => match err {
+                PolishCoverError::Unavailable => StatusCode::SERVICE_UNAVAILABLE,
+                PolishCoverError::NotFound => StatusCode::NOT_FOUND,
+                PolishCoverError::NoCover => StatusCode::NOT_FOUND,
+                PolishCoverError::UnsupportedFormat => StatusCode::BAD_REQUEST,
+                PolishCoverError::Polish(_)
+                | PolishCoverError::Io(_)
+                | PolishCoverError::Task(_)
+                | PolishCoverError::Database(_)
+                | PolishCoverError::Image(_) => StatusCode::INTERNAL_SERVER_ERROR,
             },
         };
 

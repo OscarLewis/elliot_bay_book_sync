@@ -1,7 +1,7 @@
 use crate::{
     AppState,
     error::AppError,
-    library::book::Book,
+    library::{book::Book, polish::replace_book_cover},
     metadata::{
         epub::parse::parse_metadata_ebook, extract_images::extract_imgs_for_books,
         fetch_meta::fetch_metadata_for_book, match_results::match_metadata_for_book,
@@ -144,6 +144,25 @@ pub(crate) async fn extract_and_store_imgs(
 
         if !state.mongodb.books.set_image(book_id, &path_str).await? {
             tracing::warn!(book_id = %book_id, "set_image matched no document");
+            continue;
+        }
+
+        if let Some(ebook_polish) = state.ebook_polish_path.clone() {
+            let book = state
+                .mongodb
+                .books
+                .find_by_id(book_id)
+                .await?
+                .ok_or_else(|| AppError::NotFound(format!("book {book_id} not found")))?;
+
+            replace_book_cover(
+                &state.mongodb.books,
+                book_id,
+                ebook_polish,
+                &book.path,
+                &path,
+            )
+            .await?;
         }
     }
 

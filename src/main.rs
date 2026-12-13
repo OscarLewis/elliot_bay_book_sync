@@ -83,6 +83,7 @@ pub struct AppState {
     pub mongodb: Arc<MongoDatabase>,
     pub hardcover_api_token: Option<String>,
     pub kepubify_path: Option<Arc<Path>>,
+    pub ebook_polish_path: Option<Arc<Path>>,
     pub kobo_resources: Arc<Mutex<Resources>>,
     pub patched_resources: Arc<Mutex<Resources>>,
     pub admin_key: Arc<str>,
@@ -95,6 +96,7 @@ impl AppState {
         mongodb: MongoDatabase,
         hardcover_api_token: Option<String>,
         kepubify_path: Option<PathBuf>,
+        ebook_polish_path: Option<PathBuf>,
         admin_key: impl Into<Arc<str>>,
     ) -> Self {
         let config: Arc<AppConfig> = config.into();
@@ -125,6 +127,7 @@ impl AppState {
             patched_resources: Arc::new(Mutex::new(patched_resources)),
             admin_key: admin_key.into(),
             kepubify_path: kepubify_path.map(Arc::from),
+            ebook_polish_path: ebook_polish_path.map(Arc::from),
         }
     }
 }
@@ -145,6 +148,7 @@ struct HealthCheckResponse {
     status: String,
     external_url: String,
     kepubify_available: bool,
+    ebook_polish_available: bool,
 }
 
 #[axum::debug_handler]
@@ -155,6 +159,7 @@ async fn health_check_handler(
         status: "ok".to_string(),
         external_url: state.config.base_url.clone(),
         kepubify_available: state.kepubify_path.is_some(),
+        ebook_polish_available: state.ebook_polish_path.is_some(),
     }))
 }
 
@@ -342,12 +347,24 @@ async fn main() -> Result<(), AppError> {
         }
     };
 
+    let ebook_polish_path: Option<PathBuf> = match which::which("ebook-polish") {
+        Ok(path) => {
+            debug!(path = %path.display(), "ebook-polish binary found on system");
+            Some(path)
+        }
+        Err(e) => {
+            warn!(error = %e, "No ebook-polish binary found on system");
+            None
+        }
+    };
+
     // Construct App state
     let state = AppState::new(
         config,
         mongodb,
         hardcover_api_token,
         kepubify_path,
+        ebook_polish_path,
         admin_key,
     );
 
@@ -582,6 +599,17 @@ pub mod test_helpers {
                 }
             };
 
+            let ebook_polish_path: Option<PathBuf> = match which::which("ebook-polish") {
+                Ok(path) => {
+                    debug!(path = %path.display(), "ebook-polish binary found on system");
+                    Some(path)
+                }
+                Err(e) => {
+                    warn!(error = %e, "No ebook-polish binary found on system");
+                    None
+                }
+            };
+
             let open_library = openlibrary::OpenLibrary::new("ebbooks/0.1 (you@example.com)")
                 .expect("failed to build Open Library client");
 
@@ -595,6 +623,7 @@ pub mod test_helpers {
                 patched_resources: Arc::new(Mutex::new(patched_resources)),
                 admin_key: Arc::from(TEST_ADMIN_KEY),
                 kepubify_path: kepubify_path.map(Arc::from),
+                ebook_polish_path: ebook_polish_path.map(Arc::from),
             };
 
             Self { state, mongodb }

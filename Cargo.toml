@@ -3,7 +3,7 @@ name = "ebbooks"
 version = "0.1.0"
 edition = "2024"
 license = "AGPL-3.0-or-later"
-description = "A rust implementation of a certain ereader sync protocall"
+description = "A ebook library that syncs to multiple eReader devices across several protocols."
 
 
 [dependencies]
@@ -21,7 +21,7 @@ dotenvy = "0.15.7"
 epub = "2.1.5"
 graphql_client = { version = "0.16.0", features = ["reqwest"] }
 grass = "0.13.4"
-image = "0.25.10"
+image = { version = "0.25.10", features = ["jpeg", "webp"] }
 jiff = { version = "0.2.39", features = ["serde"] }
 log = "0.4.34"
 mongodb = "3.9.1"
