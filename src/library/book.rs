@@ -45,6 +45,8 @@ pub struct Book {
     #[serde(default)]
     pub hardcover_series_id: Option<u64>,
     #[serde(default)]
+    pub hardcover_author_id: Option<u64>,
+    #[serde(default)]
     pub has_metadata: bool,
     #[serde(default)]
     pub has_image: bool,
@@ -56,6 +58,8 @@ pub struct Book {
     pub file_modified_at: DateTime<Utc>,
     #[serde(default)]
     pub openlibrary_work: Option<String>,
+    #[serde(default)]
+    pub openlibrary_author_id: Option<String>,
     #[serde(default, with = "bson_chrono_datetime")]
     pub first_seen: DateTime<Utc>,
 }
@@ -86,6 +90,7 @@ impl Book {
             hardcover_img_id: None,
             hardcover_img_url: None,
             hardcover_series_id: None,
+            hardcover_author_id: None,
             has_metadata: false,
             has_image: false,
             image_path: None,
@@ -94,6 +99,7 @@ impl Book {
             reading_state: None,
             file_modified_at: Utc::now(),
             openlibrary_work: None,
+            openlibrary_author_id: None,
             first_seen: Utc::now(),
         }
     }
@@ -110,6 +116,9 @@ impl Book {
             && self.hardcover_series_id == other.hardcover_series_id
             && self.hardcover_img_id == other.hardcover_img_id
             && self.hardcover_img_url == other.hardcover_img_url
+            && self.hardcover_author_id == other.hardcover_author_id
+            && self.openlibrary_author_id == other.openlibrary_author_id
+            && self.openlibrary_work == other.openlibrary_work
             && self.has_metadata == other.has_metadata
     }
 

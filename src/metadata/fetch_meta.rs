@@ -6,6 +6,21 @@ use serde::{Deserialize, Serialize};
 use tracing::debug;
 
 #[derive(Debug, Deserialize, Clone, Serialize)]
+pub struct Contribution {
+    /// Role, e.g. "Illustrator". Usually null for the primary author.
+    pub contribution: Option<String>,
+    pub author: Option<ContributionAuthor>,
+}
+
+#[derive(Debug, Deserialize, Clone, Serialize)]
+pub struct ContributionAuthor {
+    #[serde(deserialize_with = "deserialize_id")]
+    pub id: u64,
+    pub name: String,
+    pub slug: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Clone, Serialize)]
 pub struct FeaturedSeriesInfo {
     pub position: Option<f64>,
     pub series: Option<SeriesDetails>,
@@ -47,6 +62,9 @@ pub struct IntermediateBookSearchResult {
 
     // Detailed series info if this book is part of a featured/primary series
     pub featured_series: Option<FeaturedSeriesInfo>,
+
+    #[serde(default)]
+    pub contributions: Vec<Contribution>,
 }
 
 /// Custom deserializer to handle both string IDs ("2077352") and integer IDs (2077352)

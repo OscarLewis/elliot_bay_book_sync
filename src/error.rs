@@ -8,6 +8,9 @@ use crate::library::polish::PolishCoverError;
 
 #[derive(Error, Debug)]
 pub enum AppError {
+    #[error("an author with that name already exists")]
+    DuplicateAuthor,
+
     #[error("JSON serialization error: {0}")]
     Json(#[from] serde_json::Error),
 
@@ -110,6 +113,7 @@ impl IntoResponse for AppError {
             | AppError::CssWrite { .. }
             | AppError::Askama(_)
             | AppError::Reqwest(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            AppError::DuplicateAuthor => StatusCode::CONFLICT,
             AppError::Json(_) => StatusCode::BAD_REQUEST,
             AppError::InvalidId(_) => StatusCode::BAD_REQUEST,
             AppError::Uuid(_) => StatusCode::BAD_REQUEST,

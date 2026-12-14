@@ -26,11 +26,13 @@ pub(crate) struct BookInfoResponse {
     pub disk_format: Option<String>,
     pub hardcover_id: Option<u64>,
     pub hardcover_slug: Option<String>,
+    pub hardcover_author_id: Option<u64>,
     pub size_kb: u64,
     pub path: String,
     pub has_image: bool,
     pub has_metadata: bool,
     pub openlibrary_work: Option<String>,
+    pub openlibrary_author_id: Option<String>,
 }
 
 impl From<Book> for BookInfoResponse {
@@ -47,11 +49,13 @@ impl From<Book> for BookInfoResponse {
             disk_format: book.disk_format,
             hardcover_id: book.hardcover_id,
             hardcover_slug: book.hardcover_slug,
+            hardcover_author_id: book.hardcover_author_id,
             size_kb: book.size_kb,
             path: book.path.to_string_lossy().into_owned(),
             has_image: book.has_image,
             has_metadata: book.has_metadata,
             openlibrary_work: book.openlibrary_work,
+            openlibrary_author_id: book.openlibrary_author_id,
         }
     }
 }

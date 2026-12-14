@@ -24,6 +24,9 @@ use axum::{
     routing::{any, delete, get, post},
 };
 
+// TODO Kobo sync fails on fresh device pairing: 404 at /v1/user/add-device
+// https://github.com/crocodilestick/Calibre-Web-Automated/issues/1476
+
 /// Return a `Router<AppState>` so it can be merged with the main app router
 pub fn kobo_routes(state: AppState) -> Router<AppState> {
     Router::new()

@@ -113,7 +113,7 @@ pub async fn reconcile_book_with_hc_id(
 
     book.hardcover_img_id = result.image.as_ref().map(|i| i.id as u64);
     book.hardcover_img_url = result.image.as_ref().and_then(|i| i.url.clone());
-
+    // book.hardcover_author_id = result.
     book.author = result
         .contributions
         .iter()
@@ -124,6 +124,17 @@ pub async fn reconcile_book_with_hc_id(
         })
         .find_map(|c| c.author.as_ref())
         .map(|a| a.name.clone());
+
+    book.hardcover_author_id = result
+        .contributions
+        .iter()
+        .filter(|c| {
+            c.contribution.as_deref().map_or(true, |role| {
+                role.is_empty() || role.eq_ignore_ascii_case("author")
+            })
+        })
+        .find_map(|c| c.author.as_ref())
+        .and_then(|a| u64::try_from(a.id).ok());
 
     book.has_metadata = true;
 
@@ -147,11 +158,23 @@ pub async fn reconcile_book_with_hc_id(
         .search(book.title.as_deref(), book.author.as_deref())
         .await?;
 
+    let openlibrary_title = openlibrary_res.docs.first().map(|d| d.title.clone());
+    let openlibrary_author_id = openlibrary_res.docs.first().map(|d| d.author_key.clone());
+
     book.openlibrary_work = openlibrary_res
         .docs
         .first()
         .map(|d| d.key.trim_start_matches("/works/").to_string());
 
+    book.openlibrary_author_id = openlibrary_author_id.and_then(|keys| keys.into_iter().next());
+
+    debug!(
+        title = book.title,
+        openlibrary_title = openlibrary_title,
+        openlibrary_work = book.openlibrary_work,
+        openlibrary_author_id = book.openlibrary_author_id,
+        "OpenLibrary work found for book"
+    );
     Ok(book)
 }
 

@@ -1,3 +1,4 @@
+pub mod authors;
 pub mod book;
 mod download;
 pub mod kepubify;

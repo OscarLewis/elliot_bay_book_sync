@@ -2,7 +2,7 @@ use std::path::Path;
 
 use crate::{
     error::AppError,
-    library::{SortBy, book::Book},
+    library::{SortBy, authors::AuthorBooks, book::Book},
     metadata::editing::BookMetadataUpdate,
 };
 use chrono::{DateTime, Utc};
@@ -51,6 +51,17 @@ impl BookRepository {
 
     pub async fn find_by_name(&self, name: &str) -> Result<Option<Book>, AppError> {
         Ok(self.collection.find_one(doc! { "name": name }).await?)
+    }
+
+    pub async fn find_by_author_name(&self, author_name: &str) -> Result<Vec<Book>, AppError> {
+        let books = self
+            .collection
+            .find(doc! { "author": author_name })
+            .await?
+            .try_collect()
+            .await?;
+
+        Ok(books)
     }
 
     pub async fn find_by_path(&self, path: &str) -> Result<Option<(ObjectId, Book)>, AppError> {
@@ -470,6 +481,41 @@ impl BookRepository {
         .await?;
 
         Ok(result.matched_count == 1)
+    }
+
+    /// Returns every author, sorted by name, with their books.
+    /// Books without an author are skipped.
+    pub async fn fetch_authors(&self) -> Result<Vec<AuthorBooks>, AppError> {
+        let pipeline = vec![
+            doc! { "$match": { "author": { "$nin": [null, ""] } } },
+            // Sorting before grouping orders each author's `books`.
+            doc! { "$sort": { "series_name": 1, "series_position": 1, "title": 1, "_id": 1 } },
+            doc! { "$group": {
+                "_id": "$author",
+                // `$max` skips books where the id is missing or null.
+                "hardcover_author_id": { "$max": "$hardcover_author_id" },
+                "openlibrary_author_id": { "$max": "$openlibrary_author_id" },
+                "books": { "$push": "$$ROOT" },
+            }},
+            doc! { "$sort": { "_id": 1 } },
+        ];
+
+        let collation = Collation::builder()
+            .locale("en")
+            .strength(CollationStrength::Secondary)
+            .numeric_ordering(true)
+            .build();
+
+        let authors = self
+            .collection
+            .aggregate(pipeline)
+            .collation(collation)
+            .with_type::<AuthorBooks>()
+            .await?
+            .try_collect()
+            .await?;
+
+        Ok(authors)
     }
 }
 

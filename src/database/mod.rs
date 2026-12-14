@@ -1,7 +1,11 @@
+mod author_repository;
 mod book_repository;
 mod device_repository;
 mod scan_repository;
+mod series_repository;
 mod sync_repository;
+
+pub use author_repository::AuthorRepository;
 pub use book_repository::BookRepository;
 pub use device_repository::DeviceRepository;
 pub use scan_repository::ScanRepository;
@@ -18,6 +22,7 @@ pub struct MongoDatabase {
     pub scans: ScanRepository,
     pub syncs: SyncRepository,
     pub devices: DeviceRepository,
+    pub authors: AuthorRepository,
 }
 
 impl MongoDatabase {
@@ -30,6 +35,7 @@ impl MongoDatabase {
             scans: ScanRepository::new(&db).await?,
             syncs: SyncRepository::new(&db).await?,
             devices: DeviceRepository::new(&db).await?,
+            authors: AuthorRepository::new(&db).await?,
             db,
         })
     }

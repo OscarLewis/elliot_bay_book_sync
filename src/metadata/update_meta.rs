@@ -38,10 +38,25 @@ pub async fn update_metadata(
             let search_results = fetch_metadata_for_book(token, &book.name, &metadata).await?;
             let result = match_metadata_for_book(&book.name, search_results, &metadata).await?;
 
+            let mut authors = result
+                .contributions
+                .iter()
+                .filter_map(|c| c.author.as_ref());
+
+            let author = match metadata.author.as_deref() {
+                Some(epub) => authors.max_by(|a, b| {
+                    jaro_winkler(epub, &a.name).total_cmp(&jaro_winkler(epub, &b.name))
+                }),
+                None => authors.next(),
+            };
+
             book.hardcover_id = Some(result.id);
             book.hardcover_slug = Some(result.slug);
             book.title = Some(result.title);
             book.description = result.description;
+
+            book.hardcover_author_id = author.map(|a| a.id); // new field on Book
+            book.author = author.map(|a| a.name.clone());
 
             book.hardcover_series_id = result
                 .featured_series
@@ -74,34 +89,23 @@ pub async fn update_metadata(
                 .await?;
 
             let openlibrary_title = openlibrary_res.docs.first().map(|d| d.title.clone());
+            let openlibrary_author_id = openlibrary_res.docs.first().map(|d| d.author_key.clone());
 
             book.openlibrary_work = openlibrary_res
                 .docs
                 .first()
                 .map(|d| d.key.trim_start_matches("/works/").to_string());
 
+            book.openlibrary_author_id =
+                openlibrary_author_id.and_then(|keys| keys.into_iter().next());
+
             debug!(
                 title = book.title,
                 openlibrary_title = openlibrary_title,
                 openlibrary_work = book.openlibrary_work,
+                openlibrary_author_id = book.openlibrary_author_id,
                 "OpenLibrary work found for book"
             );
-
-            book.author = metadata
-                .author
-                .as_deref()
-                .and_then(|epub_author| {
-                    result
-                        .author_names
-                        .iter()
-                        .max_by(|a, b| {
-                            let a_score = jaro_winkler(epub_author, a);
-                            let b_score = jaro_winkler(epub_author, b);
-                            a_score.total_cmp(&b_score)
-                        })
-                        .cloned()
-                })
-                .or_else(|| result.author_names.first().cloned());
 
             book.has_metadata = true;
         } else {

@@ -1,0 +1,140 @@
+use futures_util::stream::TryStreamExt;
+use mongodb::{
+    Collection, Database, IndexModel,
+    bson::{doc, oid::ObjectId},
+    error::{ErrorKind, InsertManyError, WriteFailure},
+    options::{Collation, CollationStrength, IndexOptions},
+};
+
+use crate::{
+    error::AppError,
+    library::authors::{Author, AuthorSummary},
+};
+
+const DUPLICATE_KEY: i32 = 11000;
+
+/// Case-insensitive, accent-sensitive comparison.
+/// Shared by the index and name lookups so they always agree.
+fn name_collation() -> Collation {
+    Collation::builder()
+        .locale("en")
+        .strength(CollationStrength::Secondary)
+        .build()
+}
+
+#[derive(Clone)]
+pub struct AuthorRepository {
+    collection: Collection<Author>,
+}
+
+impl AuthorRepository {
+    pub async fn new(db: &Database) -> Result<Self, AppError> {
+        let collection: Collection<Author> = db.collection("authors");
+
+        let index = IndexModel::builder()
+            .keys(doc! { "full_name": 1 })
+            .options(
+                IndexOptions::builder()
+                    .unique(true)
+                    .collation(name_collation())
+                    .build(),
+            )
+            .build();
+
+        collection.create_index(index).await?;
+
+        Ok(Self { collection })
+    }
+
+    pub async fn insert(&self, author: &mut Author) -> Result<ObjectId, AppError> {
+        let result = self.collection.insert_one(&*author).await.map_err(|e| {
+            if matches!(
+                &*e.kind,
+                ErrorKind::Write(WriteFailure::WriteError(w)) if w.code == DUPLICATE_KEY
+            ) {
+                AppError::DuplicateAuthor
+            } else {
+                AppError::from(e)
+            }
+        })?;
+
+        let id = result
+            .inserted_id
+            .as_object_id()
+            .ok_or(AppError::InvalidObjectId)?;
+
+        author.id = Some(id);
+
+        Ok(id)
+    }
+
+    /// Inserts authors in one unordered batch, so a duplicate name doesn't
+    /// stop the rest. Inserted authors keep their new `id`; duplicates are
+    /// left with `id == None`.
+    pub async fn insert_many(&self, authors: &mut [Author]) -> Result<(), AppError> {
+        if authors.is_empty() {
+            return Ok(());
+        }
+
+        // Assign ids up front: a partly failed batch doesn't report them.
+        for author in authors.iter_mut() {
+            author.id = Some(ObjectId::new());
+        }
+
+        let Err(e) = self.collection.insert_many(&*authors).ordered(false).await else {
+            return Ok(());
+        };
+
+        match &*e.kind {
+            ErrorKind::InsertMany(InsertManyError {
+                write_errors: Some(errors),
+                write_concern_error: None,
+                ..
+            }) if errors.iter().all(|w| w.code == DUPLICATE_KEY) => {
+                for error in errors {
+                    authors[error.index].id = None;
+                }
+                Ok(())
+            }
+            _ => Err(e.into()),
+        }
+    }
+
+    pub async fn find_by_id(&self, id: ObjectId) -> Result<Option<Author>, AppError> {
+        Ok(self.collection.find_one(doc! { "_id": id }).await?)
+    }
+
+    pub async fn find_by_name(&self, name: &str) -> Result<Option<Author>, AppError> {
+        Ok(self
+            .collection
+            .find_one(doc! { "full_name": name })
+            .collation(name_collation())
+            .await?)
+    }
+
+    pub async fn fetch_info(&self) -> Result<Vec<AuthorSummary>, AppError> {
+        let pipeline = vec![
+            doc! { "$lookup": {
+                "from": "books",
+                "localField": "full_name",
+                "foreignField": "author",
+                "as": "books",
+            }},
+            doc! { "$set": {
+                "_id": { "$toString": "$_id" }, // plain string in the JSON
+                "book_count": { "$size": "$books" },
+            }},
+            doc! { "$unset": ["books", "book_ids"] },
+            doc! { "$sort": { "full_name": 1 } },
+        ];
+
+        Ok(self
+            .collection
+            .aggregate(pipeline)
+            .collation(name_collation())
+            .with_type::<AuthorSummary>()
+            .await?
+            .try_collect()
+            .await?)
+    }
+}

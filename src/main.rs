@@ -17,7 +17,10 @@ use crate::{
     },
     error::AppError,
     library::{
-        book::Book, kepubify::kepubify_handler, library_list_handler, library_ui_download_handler,
+        author::{authors_info_handler, scan_authors_handler},
+        book::Book,
+        kepubify::kepubify_handler,
+        library_list_handler, library_ui_download_handler,
     },
     metadata::{
         editing::editing_routes,
@@ -189,11 +192,13 @@ pub fn app(state: AppState) -> Router {
 
     let admin = Router::new()
         .route("/scan", post(scan_handler))
+        .route("/scan/authors", post(scan_authors_handler))
         .route("/library/info", get(library_info_handler))
         .route("/library/info/recent", get(recent_books_info_handler))
         .route("/library/list", get(library_list_handler))
         .route("/metadata/refresh", post(refresh_metadata_handler))
         .route("/health", get(health_check_handler))
+        .route("/authors/info", get(authors_info_handler))
         .route(
             "/metadata/refresh/{book_doc_id}",
             post(refresh_single_book_metadata_handler),
