@@ -386,15 +386,7 @@ async fn main() -> Result<(), AppError> {
     );
 
     // TODO Move a initial scan into helper function
-
-    // if !books_needing_metadata.is_empty() {
-    //     let metadata_state = state.clone();
-    //     tokio::spawn(async move {
-    //         if let Err(err) = update_metadata(metadata_state, books_needing_metadata).await {
-    //             error!(?err, "Metadata update failed");
-    //         }
-    //     });
-    // }
+    // TODO Cleanup image directory on start-up
 
     // Bind server to local port 3000
     let listener = tokio::net::TcpListener::bind(state.config.bind_addr)

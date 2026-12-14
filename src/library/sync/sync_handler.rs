@@ -17,10 +17,29 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use chrono::{DateTime, TimeZone, Utc};
+use mongodb::bson::oid::ObjectId;
 use std::collections::{HashMap, HashSet};
+use std::{path::Path, time::UNIX_EPOCH};
 use tracing::{debug, error, info};
 
 pub const SYNC_ITEM_LIMIT: usize = 100;
+
+pub fn build_cover_image_id(book_id: &str, cover_path: Option<&Path>) -> String {
+    cover_path
+        .and_then(|p| std::fs::metadata(p).ok())
+        .filter(|m| m.is_file())
+        .and_then(|m| m.modified().ok())
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| format!("{book_id}-{}", d.as_secs()))
+        .unwrap_or_else(|| book_id.to_string())
+}
+
+pub fn normalize_cover_image_id(image_id: &str) -> &str {
+    match image_id.split_once('-') {
+        Some((base, _version)) if ObjectId::parse_str(base).is_ok() => base,
+        _ => image_id,
+    }
+}
 
 pub async fn library_sync_handler(
     uri: uri::Uri,
@@ -64,7 +83,7 @@ pub async fn library_sync_handler(
     };
 
     /*
-    TODO: Update to how we handle updated entitlements to allow for metadata refresh post intitial sync
+    Update to how we handle updated entitlements to allow for metadata refresh post intitial sync
     UNSYNCED
         ↓
     NewEntitlement
