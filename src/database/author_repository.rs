@@ -1,7 +1,7 @@
 use futures_util::stream::TryStreamExt;
 use mongodb::{
     Collection, Database, IndexModel,
-    bson::{doc, oid::ObjectId},
+    bson::{Document, doc, oid::ObjectId},
     error::{ErrorKind, InsertManyError, WriteFailure},
     options::{Collation, CollationStrength, IndexOptions},
 };
@@ -170,5 +170,29 @@ impl AuthorRepository {
             .await?;
 
         Ok(result.deleted_count)
+    }
+
+    /// Replaces the entire author document in MongoDB.
+    /// Returns `true` if an author was matched, `false` otherwise.
+    pub async fn update(&self, author: &Author) -> Result<bool, AppError> {
+        let id = author.id.ok_or(AppError::InvalidObjectId)?;
+
+        let result = self
+            .collection
+            .replace_one(doc! { "_id": id }, author)
+            .await?;
+
+        Ok(result.matched_count == 1)
+    }
+
+    /// Partially updates an author's metadata.
+    /// Returns `true` if an author was matched.
+    pub async fn update_metadata(&self, id: ObjectId, update: Document) -> Result<bool, AppError> {
+        let result = self
+            .collection
+            .update_one(doc! { "_id": id }, update)
+            .await?;
+
+        Ok(result.matched_count == 1)
     }
 }

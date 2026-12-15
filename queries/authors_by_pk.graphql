@@ -1,0 +1,19 @@
+query AuthorsByPK($author_id: Int!) {
+  authors_by_pk(id: $author_id) {
+    id
+    slug
+    name
+    bio
+    born_date
+    death_date
+    name_personal
+    books_count
+    image {
+      id
+      url
+      width
+      height
+    }
+    location
+  }
+}

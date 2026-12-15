@@ -62,11 +62,54 @@ pub struct SearchBooks;
 #[derive(GraphQLQuery)]
 #[graphql(
     schema_path = "queries/schema.json",
+    query_path = "queries/authors_by_pk.graphql",
+    custom_scalars_module = "scalars",
+    response_derives = "Serialize"
+)]
+pub struct AuthorsByPK;
+
+#[derive(GraphQLQuery)]
+#[graphql(
+    schema_path = "queries/schema.json",
     query_path = "queries/book_by_slug.graphql",
     custom_scalars_module = "scalars",
     response_derives = "Serialize"
 )]
 pub struct BookBySlug;
+
+pub type HardcoverAuthorByPK = authors_by_pk::AuthorsByPkAuthorsByPk;
+pub async fn authors_by_pk_query(
+    authorization_token: &str,
+    author_id: u64,
+) -> Result<Option<HardcoverAuthorByPK>, AppError> {
+    let client = Client::new();
+
+    let variables = authors_by_pk::Variables {
+        author_id: i64::try_from(author_id).map_err(|_| AppError::InvalidId(author_id))?,
+    };
+
+    let request_body = AuthorsByPK::build_query(variables);
+
+    let response = client
+        .post("https://api.hardcover.app/v1/graphql")
+        .bearer_auth(authorization_token)
+        .json(&request_body)
+        .send()
+        .await?
+        .error_for_status()?;
+
+    let response = response
+        .json::<graphql_client::Response<authors_by_pk::ResponseData>>()
+        .await?;
+
+    trace!(?response.errors, "Hardcover response for author");
+
+    let Some(data) = response.data else {
+        return Ok(None);
+    };
+
+    Ok(data.authors_by_pk.into_iter().next())
+}
 
 // TODO hook this into reconcile flow
 pub type HardcoverBookBySlug = book_by_slug::BookBySlugBooks;

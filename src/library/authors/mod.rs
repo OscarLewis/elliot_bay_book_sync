@@ -1,9 +1,14 @@
 use axum::{Json, extract};
+use chrono::{DateTime, Utc};
 use mongodb::bson::oid::ObjectId;
+use mongodb::bson::{Document, doc};
 use serde::{Deserialize, Serialize};
 use tracing::{debug, info};
 mod author_metadata;
+use crate::database::bson_chrono_datetime::bson_chrono_datetime;
+use crate::metadata::editing::edit_patch::Patch;
 use crate::{AppState, error::AppError, library::book::Book};
+pub use author_metadata::{update_all_authors_metadata_handler, update_author_metadata_handler};
 
 /// One author and all of their books.
 #[derive(Debug, Clone, Deserialize)]
@@ -13,6 +18,14 @@ pub struct AuthorBooks {
     pub hardcover_author_id: Option<u64>,
     pub openlibrary_author_id: Option<String>,
     pub books: Vec<Book>,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
+pub struct AuthorImage {
+    pub url: Option<String>,
+    pub width: Option<i64>,
+    pub height: Option<i64>,
+    pub id: i64,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -25,6 +38,8 @@ pub struct Author {
     pub hardcover_id: Option<i64>,
     pub hardcover_slug: Option<String>,
     pub hardcover_description: Option<String>,
+    #[serde(default)]
+    pub hardcover_image: Option<AuthorImage>,
     pub openlibrary_id: Option<String>,
     pub openlibrary_description: Option<String>,
     pub wikipedia_link: Option<String>,
@@ -32,6 +47,8 @@ pub struct Author {
     pub book_ids: Option<Vec<ObjectId>>,
     #[serde(default)]
     pub has_metadata: bool,
+    #[serde(default, with = "bson_chrono_datetime")]
+    pub modified_at: DateTime<Utc>,
 }
 
 impl From<AuthorBooks> for Author {
@@ -46,13 +63,80 @@ impl From<AuthorBooks> for Author {
                 .and_then(|id| i64::try_from(id).ok()),
             hardcover_slug: None,
             hardcover_description: None,
+            hardcover_image: None,
             openlibrary_id: authored.openlibrary_author_id,
             openlibrary_description: None,
             wikipedia_link: None,
             wikidata_link: None,
             book_ids: Some(authored.books.iter().filter_map(|book| book.id).collect()),
             has_metadata: false,
+            modified_at: Utc::now(),
         }
+    }
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct AuthorMetadataUpdate {
+    pub full_name: Patch<String>,
+    pub first_name: Patch<String>,
+    pub last_name: Patch<String>,
+    pub hardcover_slug: Patch<String>,
+    pub hardcover_id: Patch<i64>,
+    pub hardcover_description: Patch<String>,
+    pub openlibrary_id: Patch<String>,
+    pub openlibrary_description: Patch<String>,
+    pub wikipedia_link: Patch<String>,
+    pub wikidata_link: Patch<String>,
+}
+
+impl AuthorMetadataUpdate {
+    /// Trims string fields; blank ones become `Patch::Clear`.
+    pub fn clean(self) -> Self {
+        Self {
+            full_name: self.full_name.trimmed(),
+            first_name: self.first_name.trimmed(),
+            last_name: self.last_name.trimmed(),
+            hardcover_slug: self.hardcover_slug.trimmed(),
+            hardcover_description: self.hardcover_description.trimmed(),
+            openlibrary_id: self.openlibrary_id.trimmed(),
+            openlibrary_description: self.openlibrary_description.trimmed(),
+            wikipedia_link: self.wikipedia_link.trimmed(),
+            wikidata_link: self.wikidata_link.trimmed(),
+            ..self
+        }
+    }
+
+    /// Builds the Mongo update document.
+    pub fn into_mongo_update(self) -> Document {
+        let mut set = doc! { "modified_at": mongodb::bson::DateTime::now() };
+        let mut unset = Document::new();
+
+        self.full_name.apply("full_name", &mut set, &mut unset);
+        self.first_name.apply("first_name", &mut set, &mut unset);
+        self.last_name.apply("last_name", &mut set, &mut unset);
+        self.hardcover_slug
+            .apply("hardcover_slug", &mut set, &mut unset);
+        self.hardcover_id
+            .apply("hardcover_id", &mut set, &mut unset);
+        self.hardcover_description
+            .apply("hardcover_description", &mut set, &mut unset);
+        self.openlibrary_id
+            .apply("openlibrary_id", &mut set, &mut unset);
+        self.openlibrary_description
+            .apply("openlibrary_description", &mut set, &mut unset);
+        self.wikipedia_link
+            .apply("wikipedia_link", &mut set, &mut unset);
+        self.wikidata_link
+            .apply("wikidata_link", &mut set, &mut unset);
+
+        let mut update = doc! { "$set": set };
+
+        if !unset.is_empty() {
+            update.insert("$unset", unset);
+        }
+
+        update
     }
 }
 
