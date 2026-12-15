@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use reqwest::StatusCode;
 use serde::{Deserialize, Serialize};
 
@@ -140,6 +142,146 @@ impl Edition {
     }
 }
 
+/// Free-text fields come back as either `"text"` or `{"type": "/type/text", "value": "text"}`.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(untagged)]
+pub enum TextBlock {
+    Plain(String),
+    Typed { value: String },
+}
+
+impl TextBlock {
+    pub fn as_str(&self) -> &str {
+        match self {
+            TextBlock::Plain(s) => s,
+            TextBlock::Typed { value } => value,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct KeyRef {
+    pub key: String,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct AuthorLink {
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub url: String,
+}
+
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+pub struct RemoteIds {
+    pub wikidata: Option<String>,
+    pub viaf: Option<String>,
+    pub isni: Option<String>,
+    pub goodreads: Option<String>,
+    pub librarything: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct WikidataResponse {
+    #[serde(default)]
+    entities: HashMap<String, WikidataEntity>,
+}
+
+#[derive(Deserialize)]
+struct WikidataEntity {
+    #[serde(default)]
+    sitelinks: HashMap<String, WikidataSitelink>,
+}
+
+#[derive(Deserialize)]
+struct WikidataSitelink {
+    url: Option<String>,
+}
+/// Response of `/authors/{id}.json`.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct AuthorDetails {
+    /// e.g. `/authors/OL23919A`
+    pub key: String,
+    #[serde(default)]
+    pub name: String,
+    pub personal_name: Option<String>,
+    pub fuller_name: Option<String>,
+    #[serde(default)]
+    pub alternate_names: Vec<String>,
+    pub bio: Option<TextBlock>,
+    pub birth_date: Option<String>,
+    pub death_date: Option<String>,
+    /// Photo IDs; may contain `-1`.
+    #[serde(default)]
+    pub photos: Vec<i64>,
+    #[serde(default)]
+    pub links: Vec<AuthorLink>,
+    #[serde(default)]
+    pub remote_ids: RemoteIds,
+    pub wikipedia: Option<String>,
+
+    // Only present on redirect documents (merged authors).
+    #[serde(rename = "type", default)]
+    pub doc_type: Option<KeyRef>,
+    pub location: Option<String>,
+}
+
+impl AuthorDetails {
+    pub fn olid(&self) -> &str {
+        self.key.rsplit('/').next().unwrap_or(&self.key)
+    }
+
+    pub fn url(&self) -> String {
+        format!("https://openlibrary.org{}", self.key)
+    }
+
+    pub fn bio_text(&self) -> Option<&str> {
+        self.bio
+            .as_ref()
+            .map(TextBlock::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+    }
+
+    pub fn photo_id(&self) -> Option<i64> {
+        self.photos.iter().copied().find(|&p| p > 0)
+    }
+
+    /// `'S'`, `'M'` or `'L'`.
+    pub fn photo_url(&self, size: char) -> Option<String> {
+        self.photo_id()
+            .map(|id| format!("https://covers.openlibrary.org/a/id/{id}-{size}.jpg"))
+    }
+
+    pub fn wikidata_url(&self) -> Option<String> {
+        self.remote_ids
+            .wikidata
+            .as_ref()
+            .map(|q| format!("https://www.wikidata.org/wiki/{q}"))
+    }
+
+    fn redirect_target(&self) -> Option<&str> {
+        match (&self.doc_type, &self.location) {
+            (Some(t), Some(loc)) if t.key == "/type/redirect" => Some(loc),
+            _ => None,
+        }
+    }
+
+    pub fn wikipedia_url(&self) -> Option<String> {
+        self.wikipedia
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned)
+            .or_else(|| {
+                self.links
+                    .iter()
+                    .find(|l| l.url.contains("wikipedia.org"))
+                    .map(|l| l.url.clone())
+            })
+    }
+}
+
 impl OpenLibrary {
     /// Create a client. Open Library asks API users to identify themselves,
     /// so pass something like `"my-app/0.1 (contact@example.com)"`.
@@ -216,22 +358,88 @@ impl OpenLibrary {
         Ok(Some(resp.error_for_status()?.json().await?))
     }
 
+    /// Fetch an author by OLID (`OL23919A` or `/authors/OL23919A`).
+    /// `Ok(None)` on 404. Follows merge redirects (a few hops at most).
+    pub async fn author(&self, author_id: &str) -> Result<Option<AuthorDetails>, Error> {
+        let mut id = author_id
+            .rsplit('/')
+            .next()
+            .unwrap_or(author_id)
+            .to_string();
+
+        for _ in 0..3 {
+            let resp = self
+                .http
+                .get(format!("{}/authors/{id}.json", self.base_url))
+                .send()
+                .await?;
+            if resp.status() == StatusCode::NOT_FOUND {
+                return Ok(None);
+            }
+            let author: AuthorDetails = resp.error_for_status()?.json().await?;
+
+            match author.redirect_target() {
+                Some(loc) => id = loc.rsplit('/').next().unwrap_or(loc).to_string(),
+                None => return Ok(Some(author)),
+            }
+        }
+        Ok(None)
+    }
+
+    /// Pixel size of an author's `L` photo. `Ok(None)` if there's no photo.
+    pub async fn author_photo_size(
+        &self,
+        author: &AuthorDetails,
+    ) -> Result<Option<(u32, u32)>, Error> {
+        match author.photo_url('L') {
+            Some(url) => self.image_size(&url).await,
+            None => Ok(None),
+        }
+    }
+
     /// Pixel size of an edition's `L` cover as `(width, height)`.
     /// `Ok(None)` if the edition has no cover, the cover 404s, or the bytes aren't a readable image.
     pub async fn cover_size(&self, edition: &Edition) -> Result<Option<(u32, u32)>, Error> {
-        let Some(url) = edition.cover_url('L') else {
-            return Ok(None);
-        };
+        match edition.cover_url('L') {
+            Some(url) => self.image_size(&url).await,
+            None => Ok(None),
+        }
+    }
 
-        // Without `default=false`, a missing cover comes back as a blank image instead of a 404.
+    async fn image_size(&self, url: &str) -> Result<Option<(u32, u32)>, Error> {
+        // Without `default=false`, a missing image comes back as a blank image instead of a 404.
         let resp = self.http.get(format!("{url}?default=false")).send().await?;
-        if resp.status() == reqwest::StatusCode::NOT_FOUND {
+        if resp.status() == StatusCode::NOT_FOUND {
             return Ok(None);
         }
-
         let bytes = resp.error_for_status()?.bytes().await?;
         Ok(imagesize::blob_size(&bytes)
             .ok()
             .map(|s| (s.width as u32, s.height as u32)))
+    }
+
+    /// English Wikipedia URL for a Wikidata ID (`Q49074`), if the entity has one.
+    pub async fn wikipedia_from_wikidata(&self, qid: &str) -> Result<Option<String>, Error> {
+        let resp: WikidataResponse = self
+            .http
+            .get("https://www.wikidata.org/w/api.php")
+            .query(&[
+                ("action", "wbgetentities"),
+                ("ids", qid),
+                ("props", "sitelinks/urls"),
+                ("sitefilter", "enwiki"),
+                ("format", "json"),
+            ])
+            .send()
+            .await?
+            .error_for_status()?
+            .json()
+            .await?;
+
+        Ok(resp
+            .entities
+            .get(qid)
+            .and_then(|e| e.sitelinks.get("enwiki"))
+            .and_then(|s| s.url.clone()))
     }
 }

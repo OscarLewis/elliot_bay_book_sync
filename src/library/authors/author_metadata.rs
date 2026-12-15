@@ -9,7 +9,7 @@ use axum::{Json, extract};
 use mongodb::bson::{DateTime, Document, doc, oid::ObjectId};
 use reqwest::StatusCode;
 use serde::{Deserialize, Serialize};
-use tracing::{debug, info};
+use tracing::{debug, info, warn};
 
 pub async fn update_author_metadata(state: AppState, author_id: ObjectId) -> Result<(), AppError> {
     let mut author = state
@@ -39,8 +39,34 @@ pub async fn update_author_metadata(state: AppState, author_id: ObjectId) -> Res
         }
     }
 
-    if let Some(openlibrary_id) = author.openlibrary_id.clone() {
-        // Fetch and handle OpenLibrary result
+    if let Some(openlibrary_id) = author.openlibrary_id.as_deref() {
+        match state.openlibrary_client.author(openlibrary_id).await {
+            Ok(Some(ol)) => {
+                author.openlibrary_description = ol.bio_text().map(str::to_owned);
+
+                let mut wiki = ol.wikipedia_url();
+                if wiki.is_none() {
+                    if let Some(qid) = ol.remote_ids.wikidata.as_deref() {
+                        wiki = state
+                            .openlibrary_client
+                            .wikipedia_from_wikidata(qid)
+                            .await
+                            .unwrap_or_else(|e| {
+                                warn!("Wikidata lookup failed: {e}");
+                                None
+                            });
+                    }
+                }
+                author.wikipedia_link = wiki.or(author.wikipedia_link.take());
+
+                author.wikidata_link = ol.wikidata_url().or(author.wikidata_link.take());
+
+                // If the author was merged, store the canonical id going forward.
+                author.openlibrary_id = Some(ol.olid().to_string());
+            }
+            Ok(None) => debug!("Author not found on OpenLibrary"),
+            Err(e) => warn!("OpenLibrary lookup failed: {e}"),
+        }
     }
 
     state.mongodb.authors.update(&author).await?;
