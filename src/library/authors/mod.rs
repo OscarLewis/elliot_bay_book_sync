@@ -200,6 +200,7 @@ pub struct AuthorSummary {
     pub last_name: Option<String>,
     pub hardcover_id: Option<i64>,
     pub hardcover_slug: Option<String>,
+    pub hardcover_image: Option<AuthorImage>,
     pub openlibrary_id: Option<String>,
     pub book_count: u64,
     #[serde(default)]

@@ -181,3 +181,37 @@ pub async fn ebook_polish_replace_cover_handler(
 
     Ok(StatusCode::OK)
 }
+
+pub async fn ebook_polish_replace_all_covers_handler(
+    extract::State(state): extract::State<AppState>,
+) -> Result<StatusCode, AppError> {
+    let books = state.mongodb.books.fetch_all().await?;
+
+    let ebook_polish = state
+        .ebook_polish_path
+        .clone()
+        .ok_or(PolishCoverError::Unavailable)?;
+
+    for book in books {
+        let book_id = book.id.ok_or(PolishCoverError::NotFound)?;
+        let image_path = book
+            .image_path
+            .as_deref()
+            .map(Path::new)
+            .ok_or(PolishCoverError::NoCover)?;
+
+        if !tokio::fs::try_exists(image_path).await? {
+            return Err(PolishCoverError::NoCover.into());
+        }
+
+        replace_book_cover(
+            &state.mongodb.books,
+            book_id,
+            ebook_polish.clone(),
+            &book.path,
+            image_path,
+        )
+        .await?;
+    }
+    Ok(StatusCode::OK)
+}

@@ -24,6 +24,7 @@ use crate::{
         book::Book,
         kepubify::kepubify_handler,
         library_list_handler, library_ui_download_handler,
+        polish::ebook_polish_replace_all_covers_handler,
     },
     metadata::{
         editing::editing_routes,
@@ -211,10 +212,14 @@ pub fn app(state: AppState) -> Router {
             post(update_author_metadata_handler),
         )
         // TODO FIX HTTP client error: HTTP status client error (429 Too Many Requests) for url (https://api.hardcover.app/v1/graphql)
-        // .route(
-        //     "/metadata/refresh/authors",
-        //     post(update_all_authors_metadata_handler),
-        // )
+        .route(
+            "/metadata/refresh/authors",
+            post(update_all_authors_metadata_handler),
+        )
+        .route(
+            "/metadata/covers/enforce",
+            post(ebook_polish_replace_all_covers_handler),
+        )
         .route("/books/{book_id}", get(book_info_handler))
         .route(
             "/books/{book_id}/download",

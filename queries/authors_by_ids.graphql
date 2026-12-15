@@ -1,5 +1,5 @@
-query AuthorsByPK($author_id: Int!) {
-  authors_by_pk(id: $author_id) {
+query AuthorsByIds($ids: [Int!]!) {
+  authors(where: { id: { _in: $ids } }) {
     id
     slug
     name

@@ -1,11 +1,11 @@
 use graphql_client::GraphQLQuery;
 use reqwest::Client;
 use serde::Serialize;
-use std::fs::OpenOptions;
 use std::io::Write;
+use std::{collections::HashMap, fs::OpenOptions};
 use tracing::{debug, info, trace};
 
-use crate::error::AppError;
+use crate::{api::auth, error::AppError};
 
 #[allow(non_camel_case_types, dead_code)]
 mod scalars {
@@ -62,11 +62,11 @@ pub struct SearchBooks;
 #[derive(GraphQLQuery)]
 #[graphql(
     schema_path = "queries/schema.json",
-    query_path = "queries/authors_by_pk.graphql",
+    query_path = "queries/authors_by_ids.graphql",
     custom_scalars_module = "scalars",
     response_derives = "Serialize"
 )]
-pub struct AuthorsByPK;
+pub struct AuthorsByIds;
 
 #[derive(GraphQLQuery)]
 #[graphql(
@@ -76,19 +76,14 @@ pub struct AuthorsByPK;
     response_derives = "Serialize"
 )]
 pub struct BookBySlug;
-
-pub type HardcoverAuthorByPK = authors_by_pk::AuthorsByPkAuthorsByPk;
-pub async fn authors_by_pk_query(
+pub type HardcoverAuthor = authors_by_ids::AuthorsByIdsAuthors;
+pub async fn authors_by_ids_query(
     authorization_token: &str,
-    author_id: u64,
-) -> Result<Option<HardcoverAuthorByPK>, AppError> {
+    ids: &[i64],
+) -> Result<HashMap<i64, HardcoverAuthor>, AppError> {
     let client = Client::new();
 
-    let variables = authors_by_pk::Variables {
-        author_id: i64::try_from(author_id).map_err(|_| AppError::InvalidId(author_id))?,
-    };
-
-    let request_body = AuthorsByPK::build_query(variables);
+    let request_body = AuthorsByIds::build_query(authors_by_ids::Variables { ids: ids.to_vec() });
 
     let response = client
         .post("https://api.hardcover.app/v1/graphql")
@@ -96,19 +91,25 @@ pub async fn authors_by_pk_query(
         .json(&request_body)
         .send()
         .await?
-        .error_for_status()?;
-
-    let response = response
-        .json::<graphql_client::Response<authors_by_pk::ResponseData>>()
+        .error_for_status()?
+        .json::<graphql_client::Response<authors_by_ids::ResponseData>>()
         .await?;
 
-    trace!(?response.errors, "Hardcover response for author");
+    trace!(?response.errors, "Hardcover response for authors batch");
 
-    let Some(data) = response.data else {
-        return Ok(None);
-    };
+    if let Some(errors) = response.errors.as_ref().filter(|e| !e.is_empty()) {
+        return Err(AppError::Internal(format!(
+            "Hardcover GraphQL errors: {errors:?}"
+        )));
+    }
 
-    Ok(data.authors_by_pk.into_iter().next())
+    Ok(response
+        .data
+        .map(|d| d.authors)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|a| (a.id, a))
+        .collect())
 }
 
 // TODO hook this into reconcile flow
