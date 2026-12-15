@@ -137,4 +137,38 @@ impl AuthorRepository {
             .try_collect()
             .await?)
     }
+
+    /// Deletes authors that no book refers to and returns how many were removed.
+    pub async fn delete_without_books(&self) -> Result<u64, AppError> {
+        let pipeline = vec![
+            doc! { "$lookup": {
+                "from": "books",
+                "localField": "full_name",
+                "foreignField": "author",
+                "as": "books",
+            }},
+            doc! { "$match": { "books": { "$size": 0 } } },
+            doc! { "$project": { "_id": 1 } },
+        ];
+
+        let orphans: Vec<mongodb::bson::Document> = self
+            .collection
+            .aggregate(pipeline)
+            .collation(name_collation())
+            .await?
+            .try_collect()
+            .await?;
+
+        let ids: Vec<ObjectId> = orphans
+            .iter()
+            .filter_map(|author| author.get_object_id("_id").ok())
+            .collect();
+
+        let result = self
+            .collection
+            .delete_many(doc! { "_id": { "$in": ids } })
+            .await?;
+
+        Ok(result.deleted_count)
+    }
 }

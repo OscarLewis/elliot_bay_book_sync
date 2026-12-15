@@ -17,7 +17,7 @@ use crate::{
     },
     error::AppError,
     library::{
-        author::{authors_info_handler, scan_authors_handler},
+        authors::{authors_info_handler, scan_authors_handler},
         book::Book,
         kepubify::kepubify_handler,
         library_list_handler, library_ui_download_handler,
