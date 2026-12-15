@@ -18,8 +18,8 @@ use crate::{
     error::AppError,
     library::{
         authors::{
-            authors_info_handler, scan_authors_handler, update_all_authors_metadata_handler,
-            update_author_metadata_handler,
+            author_by_id_handler, authors_info_handler, scan_authors_handler,
+            update_all_authors_metadata_handler, update_author_metadata_handler,
         },
         book::Book,
         kepubify::kepubify_handler,
@@ -203,6 +203,7 @@ pub fn app(state: AppState) -> Router {
         .route("/metadata/refresh", post(refresh_metadata_handler))
         .route("/health", get(health_check_handler))
         .route("/authors/info", get(authors_info_handler))
+        .route("/authors/{author_id}/info", get(author_by_id_handler))
         .route(
             "/metadata/refresh/{book_doc_id}",
             post(refresh_single_book_metadata_handler),

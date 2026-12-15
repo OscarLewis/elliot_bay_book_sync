@@ -5,6 +5,7 @@ use mongodb::bson::{Document, doc};
 use serde::{Deserialize, Serialize};
 use tracing::{debug, info};
 mod author_metadata;
+use crate::api::book_info::BookInfoResponse;
 use crate::database::bson_chrono_datetime::bson_chrono_datetime;
 use crate::metadata::editing::edit_patch::Patch;
 use crate::{AppState, error::AppError, library::book::Book};
@@ -28,7 +29,7 @@ pub struct AuthorImage {
     pub id: i64,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, Clone)]
 pub struct Author {
     #[serde(rename = "_id", default, skip_serializing_if = "Option::is_none")]
     pub id: Option<ObjectId>,
@@ -228,4 +229,101 @@ pub async fn authors_info_handler(
     );
 
     Ok(Json(summaries))
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AuthorDetail {
+    pub id: String,
+    pub full_name: String,
+    pub first_name: Option<String>,
+    pub last_name: Option<String>,
+
+    pub hardcover_description: Option<String>,
+    pub openlibrary_description: Option<String>,
+
+    pub image: Option<AuthorImage>,
+
+    pub hardcover_id: Option<i64>,
+    pub hardcover_slug: Option<String>,
+    pub openlibrary_id: Option<String>,
+    pub wikipedia_link: Option<String>,
+    pub wikidata_link: Option<String>,
+
+    pub book_ids: Vec<String>,
+    pub book_count: usize,
+    pub books: Vec<BookInfoResponse>,
+    pub has_metadata: bool,
+    pub modified_at: DateTime<Utc>,
+}
+
+impl From<Author> for AuthorDetail {
+    fn from(author: Author) -> Self {
+        let book_ids: Vec<String> = author
+            .book_ids
+            .unwrap_or_default()
+            .into_iter()
+            .map(|id| id.to_hex())
+            .collect();
+
+        Self {
+            id: author.id.map(|id| id.to_hex()).unwrap_or_default(),
+            full_name: author.full_name,
+            first_name: author.first_name,
+            last_name: author.last_name,
+            hardcover_description: author.hardcover_description,
+            openlibrary_description: author.openlibrary_description,
+            image: author.hardcover_image,
+            hardcover_id: author.hardcover_id,
+            hardcover_slug: author.hardcover_slug,
+            openlibrary_id: author.openlibrary_id,
+            wikipedia_link: author.wikipedia_link,
+            wikidata_link: author.wikidata_link,
+            book_count: book_ids.len(),
+            book_ids,
+            books: Vec::new(),
+            has_metadata: author.has_metadata,
+            modified_at: author.modified_at,
+        }
+    }
+}
+
+/// GET `/authors/{author_id}/info` request handler
+pub async fn author_by_id_handler(
+    extract::State(state): extract::State<AppState>,
+    extract::Path(author_id): extract::Path<String>,
+) -> Result<Json<AuthorDetail>, AppError> {
+    let object_id = ObjectId::parse_str(&author_id)
+        .map_err(|_| AppError::BadRequest(format!("Invalid author id: {author_id}")))?;
+
+    let author = state
+        .mongodb
+        .authors
+        .find_by_id(object_id)
+        .await?
+        .ok_or_else(|| AppError::NotFound(format!("Author {author_id} not found")))?;
+
+    let books: Vec<BookInfoResponse> = match author.book_ids.as_deref() {
+        Some(ids) if !ids.is_empty() => state
+            .mongodb
+            .books
+            .fetch_by_ids(ids)
+            .await?
+            .into_iter()
+            .map(BookInfoResponse::from)
+            .collect(),
+        _ => Vec::new(),
+    };
+
+    let mut author_detail = AuthorDetail::from(author.clone());
+    author_detail.books = books;
+
+    debug!(
+        %author_id,
+        has_hardcover_id = author.hardcover_id.is_some(),
+        has_openlibrary_id = author.openlibrary_id.is_some(),
+        num_books = author_detail.books.len(),
+        "Author detail requested"
+    );
+
+    Ok(Json(author_detail))
 }
