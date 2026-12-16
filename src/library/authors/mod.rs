@@ -158,6 +158,11 @@ pub async fn scan_authors(state: AppState) -> Result<ScanAuthorsResponse, AppErr
 
     state.mongodb.authors.insert_many(&mut authors).await?;
 
+    // Existing authors may have gained IDs or books since they were inserted.
+    for author in authors.iter().filter(|a| a.id.is_none()) {
+        state.mongodb.authors.backfill(author).await?;
+    }
+
     // Duplicates come back without an id.
     let added = authors.iter().filter(|author| author.id.is_some()).count();
 

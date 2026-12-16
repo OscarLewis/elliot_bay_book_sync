@@ -112,6 +112,37 @@ impl AuthorRepository {
             .await?)
     }
 
+    pub async fn backfill(&self, author: &Author) -> Result<(), AppError> {
+        let name = &author.full_name;
+
+        // `field: null` matches null or missing, so existing IDs aren't overwritten.
+        if let Some(id) = author.hardcover_id {
+            self.collection
+                .update_one(
+                    doc! { "full_name": name, "hardcover_id": null },
+                    doc! { "$set": { "hardcover_id": id } },
+                )
+                .await?;
+        }
+        if let Some(id) = author.openlibrary_id.as_deref() {
+            self.collection
+                .update_one(
+                    doc! { "full_name": name, "openlibrary_id": null },
+                    doc! { "$set": { "openlibrary_id": id } },
+                )
+                .await?;
+        }
+        if let Some(ids) = &author.book_ids {
+            self.collection
+                .update_one(
+                    doc! { "full_name": name },
+                    doc! { "$set": { "book_ids": ids.clone() } },
+                )
+                .await?;
+        }
+        Ok(())
+    }
+
     pub async fn fetch_info(&self) -> Result<Vec<AuthorSummary>, AppError> {
         let pipeline = vec![
             doc! { "$lookup": {
