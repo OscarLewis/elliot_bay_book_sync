@@ -119,6 +119,8 @@ pub async fn update_metadata(
             book.author = metadata.author;
             book.has_metadata = true;
         }
+        let same = book.same_metadata(&before);
+        debug!(book_id = ?book_id, had_metadata, same, "Metadata comparison");
         if had_metadata && book.same_metadata(&before) {
             debug!(book_id = ?book_id, "Metadata unchanged, skipping update");
             continue;

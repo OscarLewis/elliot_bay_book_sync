@@ -521,6 +521,7 @@ pub async fn refresh_metadata_handler(
     Ok(StatusCode::NO_CONTENT)
 }
 
+// GET /metadata/refresh/{book_doc_id}
 pub async fn refresh_single_book_metadata_handler(
     axum::extract::Path(book_doc_id): axum::extract::Path<String>,
     State(state): State<AppState>,
