@@ -3,10 +3,11 @@ use chrono::{DateTime, Utc};
 use mongodb::bson::oid::ObjectId;
 use mongodb::bson::{Document, doc};
 use serde::{Deserialize, Serialize};
-use tracing::{debug, info};
+use tracing::{debug, error, info};
 mod author_metadata;
 use crate::api::book_info::BookInfoResponse;
 use crate::database::bson_chrono_datetime::bson_chrono_datetime;
+use crate::library::authors::author_metadata::spawn_authors_metadata_refresh;
 use crate::metadata::editing::edit_patch::Patch;
 use crate::{AppState, error::AppError, library::book::Book};
 pub use author_metadata::{update_all_authors_metadata_handler, update_author_metadata_handler};
@@ -181,6 +182,11 @@ pub async fn scan_authors(state: AppState) -> Result<ScanAuthorsResponse, AppErr
         removed = response.removed,
         "Author scan complete"
     );
+
+    // The scan has already succeeded, so don't fail it if the refresh can't start.
+    if let Err(e) = spawn_authors_metadata_refresh(state).await {
+        error!("could not start author metadata refresh: {e:?}");
+    }
 
     Ok(response)
 }

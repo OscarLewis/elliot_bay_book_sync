@@ -176,3 +176,77 @@ pub async fn update_all_authors_metadata_handler(
 
     Ok(StatusCode::ACCEPTED)
 }
+
+/// Starts a background refresh of every author's metadata.
+/// Returns once the task is spawned, not when the refresh finishes.
+pub async fn spawn_authors_metadata_refresh(state: AppState) -> Result<(), AppError> {
+    let Some(token) = state.hardcover_api_token.clone() else {
+        return Err(AppError::Internal(
+            "Hardcover API token not set".to_string(),
+        ));
+    };
+    let infos = state.mongodb.authors.fetch_info().await?;
+
+    // Runs in the background: Open Library/Wikidata are per-author calls,
+    // so a big library takes minutes.
+    tokio::spawn(async move {
+        let total = infos.len();
+        let mut failed = 0usize;
+
+        for chunk in infos.chunks(HARDCOVER_BATCH) {
+            // Load the full author documents for this chunk.
+            let mut authors = Vec::with_capacity(chunk.len());
+            for info in chunk {
+                let Ok(oid) = ObjectId::parse_str(&info.id) else {
+                    continue;
+                };
+                match state.mongodb.authors.find_by_id(oid).await {
+                    Ok(Some(a)) => authors.push(a),
+                    Ok(None) => {}
+                    Err(e) => {
+                        failed += 1;
+                        error!("load author {} failed: {e}", info.id);
+                    }
+                }
+            }
+
+            // One Hardcover request for the whole chunk.
+            let ids: Vec<i64> = authors.iter().filter_map(|a| a.hardcover_id).collect();
+            let mut hardcover: HashMap<i64, HardcoverAuthor> = if ids.is_empty() {
+                HashMap::new()
+            } else {
+                match authors_by_ids_query(&token, &ids).await {
+                    Ok(m) => m,
+                    Err(e) => {
+                        // Still refresh the other sources for this chunk.
+                        error!("Hardcover batch failed: {e}");
+                        HashMap::new()
+                    }
+                }
+            };
+
+            for mut author in authors {
+                if let Some(res) = author.hardcover_id.and_then(|id| hardcover.remove(&id)) {
+                    apply_hardcover(&mut author, res);
+                }
+
+                apply_openlibrary(&state, &mut author).await;
+
+                if let Err(e) = state.mongodb.authors.update(&author).await {
+                    failed += 1;
+                    error!("save author {:?} failed: {e}", author.id);
+                }
+
+                // Be polite to Open Library / Wikidata.
+                tokio::time::sleep(Duration::from_millis(200)).await;
+            }
+
+            // Breathing room for Hardcover between batches.
+            tokio::time::sleep(Duration::from_secs(2)).await;
+        }
+
+        info!("author metadata refresh done: {failed} failures out of {total} authors");
+    });
+
+    Ok(())
+}
