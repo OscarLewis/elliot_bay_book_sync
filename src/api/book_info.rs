@@ -21,6 +21,7 @@ pub(crate) struct BookInfoResponse {
     pub author: Option<String>,
     pub series_name: Option<String>,
     pub series_position: Option<f64>,
+    pub series_id: Option<String>,
     pub description: Option<String>,
     pub initial_format: Option<String>,
     pub disk_format: Option<String>,
@@ -44,6 +45,7 @@ impl From<Book> for BookInfoResponse {
             author: book.author,
             series_name: book.series_name,
             series_position: book.series_position,
+            series_id: None,
             description: book.description,
             initial_format: book.initial_format,
             disk_format: book.disk_format,
@@ -70,9 +72,21 @@ pub(crate) async fn book_info_handler(
     }
     .ok_or_else(|| AppError::NotFound(format!("book {book_id} not found")))?;
 
-    Ok(Json(BookInfoResponse::from(book)))
-}
+    let oid = book.id;
+    let in_series = book.series_name.is_some();
+    let mut response = BookInfoResponse::from(book);
 
+    if let (Some(oid), true) = (oid, in_series) {
+        response.series_id = state
+            .mongodb
+            .series
+            .series_id_for_book(oid)
+            .await?
+            .map(|id| id.to_hex());
+    }
+
+    Ok(Json(response))
+}
 #[derive(Deserialize)]
 pub(crate) struct RecentBooksQuery {
     n: Option<i64>,
@@ -88,11 +102,24 @@ pub(crate) async fn recent_books_info_handler(
         .fetch_recent(query.n.unwrap_or(10))
         .await?;
 
+    let ids: Vec<ObjectId> = books.iter().filter_map(|b| b.id).collect();
+    let series_by_book = state.mongodb.series.series_ids_by_book(&ids).await?;
+
     Ok(Json(
-        books.into_iter().map(BookInfoResponse::from).collect(),
+        books
+            .into_iter()
+            .map(|book| {
+                let series_id = book
+                    .id
+                    .and_then(|id| series_by_book.get(&id))
+                    .map(|s| s.to_hex());
+                let mut response = BookInfoResponse::from(book);
+                response.series_id = series_id;
+                response
+            })
+            .collect(),
     ))
 }
-
 #[derive(Debug, Serialize)]
 pub(crate) struct EditionImageResponse {
     pub id: i64,

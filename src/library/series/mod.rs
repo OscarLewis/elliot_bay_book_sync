@@ -4,6 +4,7 @@ use crate::{AppState, error::AppError};
 use axum::{Json, extract};
 use mongodb::bson::oid::ObjectId;
 use serde::{Deserialize, Serialize};
+pub use series_info::*;
 pub use series_metadata::*;
 use std::collections::HashMap;
 use tracing::{debug, error};

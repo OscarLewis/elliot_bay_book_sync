@@ -26,7 +26,8 @@ use crate::{
         library_list_handler, library_ui_download_handler,
         polish::ebook_polish_replace_all_covers_handler,
         series::{
-            scan_series_handler, update_all_series_metadata_handler, update_series_metadata_handler,
+            all_series_info_handler, scan_series_handler, series_info_by_id_handler,
+            update_all_series_metadata_handler, update_series_metadata_handler,
         },
     },
     metadata::{
@@ -208,6 +209,8 @@ pub fn app(state: AppState) -> Router {
         .route("/health", get(health_check_handler))
         .route("/authors/info", get(authors_info_handler))
         .route("/authors/{author_id}/info", get(author_by_id_handler))
+        .route("/series/info", get(all_series_info_handler))
+        .route("/series/{series_id}/info", get(series_info_by_id_handler))
         .route(
             "/metadata/refresh/{book_doc_id}",
             post(refresh_single_book_metadata_handler),
