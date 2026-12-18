@@ -76,6 +76,53 @@ pub struct AuthorsByIds;
     response_derives = "Serialize"
 )]
 pub struct BookBySlug;
+
+#[derive(GraphQLQuery)]
+#[graphql(
+    schema_path = "queries/schema.json",
+    query_path = "queries/series_by_id.graphql",
+    custom_scalars_module = "scalars",
+    response_derives = "Serialize"
+)]
+pub struct SeriesByIds;
+
+pub type HardcoverSeries = series_by_ids::SeriesByIdsSeries;
+
+pub async fn series_by_ids_query(
+    authorization_token: &str,
+    ids: &[i64],
+) -> Result<HashMap<i64, HardcoverSeries>, AppError> {
+    let client = Client::new();
+
+    let request_body = SeriesByIds::build_query(series_by_ids::Variables { ids: ids.to_vec() });
+
+    let response = client
+        .post("https://api.hardcover.app/v1/graphql")
+        .bearer_auth(authorization_token)
+        .json(&request_body)
+        .send()
+        .await?
+        .error_for_status()?
+        .json::<graphql_client::Response<series_by_ids::ResponseData>>()
+        .await?;
+
+    trace!(?response.errors, "Hardcover response for series batch");
+
+    if let Some(errors) = response.errors.as_ref().filter(|e| !e.is_empty()) {
+        return Err(AppError::Internal(format!(
+            "Hardcover GraphQL errors: {errors:?}"
+        )));
+    }
+
+    Ok(response
+        .data
+        .map(|d| d.series)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|s| (s.id, s))
+        .collect())
+}
+
 pub type HardcoverAuthor = authors_by_ids::AuthorsByIdsAuthors;
 pub async fn authors_by_ids_query(
     authorization_token: &str,
@@ -269,6 +316,7 @@ mod tests {
 
         Ok(())
     }
+
     #[test(tokio::test)]
     async fn test_single_book_search() -> Result<(), Box<dyn std::error::Error>> {
         dotenv().ok();

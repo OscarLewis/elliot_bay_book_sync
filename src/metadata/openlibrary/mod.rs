@@ -9,7 +9,7 @@ const BASE_URL: &str = "https://openlibrary.org"; // replaces SEARCH_URL
 /// Fields requested from Solr. Keeps responses small (`*` is expensive).
 const FIELDS: &str = "key,title,subtitle,author_name,author_key,first_publish_year,\
                       edition_count,cover_i,cover_edition_key,isbn,language,\
-                      ebook_access,series_name,series_position";
+                      ebook_access,series_key,series_name,series_position";
 
 /// Thin wrapper around a `reqwest::Client`.
 #[derive(Debug, Clone)]
@@ -28,6 +28,13 @@ pub struct SearchResponse {
     pub start: u64,
     #[serde(default)]
     pub docs: Vec<Doc>,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct SeriesRef<'a> {
+    pub id: &'a str,
+    pub name: Option<&'a str>,
+    pub position: Option<&'a str>,
 }
 
 /// A single work returned by search. All but `key` are optional because
@@ -56,6 +63,8 @@ pub struct Doc {
     /// e.g. `no_ebook`, `borrowable`, `printdisabled`, `public`.
     pub ebook_access: Option<String>,
     #[serde(default)]
+    pub series_key: Vec<String>,
+    #[serde(default)]
     pub series_name: Vec<String>,
     #[serde(default)]
     pub series_position: Vec<String>,
@@ -71,6 +80,22 @@ impl Doc {
     /// Full URL to the work on openlibrary.org.
     pub fn url(&self) -> String {
         format!("https://openlibrary.org{}", self.key)
+    }
+
+    pub fn series(&self) -> impl Iterator<Item = SeriesRef<'_>> {
+        self.series_key
+            .iter()
+            .enumerate()
+            .map(|(i, key)| SeriesRef {
+                // Accepts both `OL…L` and `/series/OL…L`.
+                id: key.rsplit('/').next().unwrap_or(key),
+                name: self.series_name.get(i).map(String::as_str),
+                position: self
+                    .series_position
+                    .get(i)
+                    .map(String::as_str)
+                    .filter(|p| !p.is_empty()),
+            })
     }
 }
 

@@ -98,31 +98,20 @@ pub fn kobo_routes(state: AppState) -> Router<AppState> {
             "/kobo/{token}/v1/library/{book_uuid}",
             delete(library_item_delete_handler),
         )
+        // Called by freshly paired / factory-reset devices before the first sync
+        .route(
+            "/kobo/{token}/v1/user/add-device",
+            post(device_auth_request_handler),
+        )
+        .route(
+            "/kobo/{token}/v1/auth/refresh",
+            post(device_auth_request_handler),
+        )
+        .route("/kobo/{token}/v1/deals", any(dummy_proxy_handler))
+        .route(
+            "/kobo/{token}/v1/products/{*subpath}",
+            any(dummy_proxy_handler),
+        )
         // Auth Middleware for all routes under /kobo/{token}/
         .route_layer(middleware::from_fn_with_state(state, sync_auth_middleware))
 }
-
-/*
-// TODO: Consider moving routes into seperate protected/unprotected routers and merging them together, so that the auth middleware is only applied to the protected routes.
-// This would make it easier to add new routes in the future without having to worry about accidentally exposing them without auth.
-pub fn kobo_routes(state: AppState) -> Router<AppState> {
-    let protected = Router::new()
-        .route("/kobo/{token}/v1/initialization", get(initialization_handler))
-        .route("/kobo/{token}/v1/library/sync", get(library_sync_handler))
-        .route(
-            "/kobo/{token}/v1/library/{book_uuid}/state",
-            get(reading_state_handler).put(reading_state_handler),
-        )
-        // ... more protected routes ...
-        .route_layer(middleware::from_fn_with_state(state, sync_auth_middleware));
-
-    let open = Router::new()
-        .route("/kobo/{token}/v1/auth/device", post(device_auth_request_handler))
-        .route(
-            "/kobo/{token}/oauth/{*subpath}",
-            get(oauth_token_handler).post(oauth_token_handler),
-        );
-
-    protected.merge(open)
-}
-*/

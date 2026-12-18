@@ -25,6 +25,9 @@ use crate::{
         kepubify::kepubify_handler,
         library_list_handler, library_ui_download_handler,
         polish::ebook_polish_replace_all_covers_handler,
+        series::{
+            scan_series_handler, update_all_series_metadata_handler, update_series_metadata_handler,
+        },
     },
     metadata::{
         editing::editing_routes,
@@ -197,6 +200,7 @@ pub fn app(state: AppState) -> Router {
     let admin = Router::new()
         .route("/scan", post(scan_handler))
         .route("/scan/authors", post(scan_authors_handler))
+        .route("/scan/series", post(scan_series_handler))
         .route("/library/info", get(library_info_handler))
         .route("/library/info/recent", get(recent_books_info_handler))
         .route("/library/list", get(library_list_handler))
@@ -212,7 +216,15 @@ pub fn app(state: AppState) -> Router {
             "/metadata/refresh/authors/{author_id}",
             post(update_author_metadata_handler),
         )
-        // TODO FIX HTTP client error: HTTP status client error (429 Too Many Requests) for url (https://api.hardcover.app/v1/graphql)
+        // update_series_metadata_handler
+        .route(
+            "/metadata/refresh/series/{series_id}",
+            post(update_series_metadata_handler),
+        )
+        .route(
+            "/metadata/refresh/series",
+            post(update_all_series_metadata_handler),
+        )
         .route(
             "/metadata/refresh/authors",
             post(update_all_authors_metadata_handler),
@@ -467,6 +479,7 @@ pub async fn scan_handler(State(state): State<AppState>) -> Result<Json<ScanResp
 
     // Spawn long-running library scanning task asynchronously so handler returns immediately
     tokio::spawn(run_library_scan(
+        state.clone(),
         state.mongodb.clone(),
         scan_id.clone(),
         state.config.library_path.clone(),

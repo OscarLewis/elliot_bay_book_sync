@@ -7,20 +7,12 @@ use mongodb::{
 };
 
 use crate::{
+    database::name_collation::name_collation,
     error::AppError,
     library::authors::{Author, AuthorSummary},
 };
 
 const DUPLICATE_KEY: i32 = 11000;
-
-/// Case-insensitive, accent-sensitive comparison.
-/// Shared by the index and name lookups so they always agree.
-fn name_collation() -> Collation {
-    Collation::builder()
-        .locale("en")
-        .strength(CollationStrength::Secondary)
-        .build()
-}
 
 #[derive(Clone)]
 pub struct AuthorRepository {

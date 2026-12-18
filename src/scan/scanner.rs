@@ -1,5 +1,7 @@
+use crate::AppState;
 use crate::database::bson_chrono_datetime::bson_chrono_datetime;
 use crate::device::subscribe_to_all_books_handler;
+use crate::library::authors::scan_authors;
 use crate::{database::MongoDatabase, error::AppError, library::book::Book};
 use chrono::{DateTime, Utc};
 use mongodb::bson::oid::ObjectId;
@@ -95,6 +97,7 @@ pub async fn scan_library(scan_dir: &Path) -> Result<Vec<Book>, AppError> {
 }
 
 pub(crate) async fn run_library_scan(
+    state: AppState,
     mongodb: Arc<MongoDatabase>,
     scan_document_id: ObjectId,
     library_path: Arc<std::path::Path>,
@@ -204,7 +207,8 @@ pub(crate) async fn run_library_scan(
                 .scans
                 .mark_completed(scan_document_id, added_count, updated_count, skipped_count)
                 .await?;
-
+            // TODO Scan authors here?
+            scan_authors(state).await?;
             Ok(())
         }
         Err(err) => {
@@ -250,6 +254,7 @@ mod tests {
         let scan_id = ctx.state.mongodb.scans.start().await?;
 
         run_library_scan(
+            ctx.state.clone(),
             ctx.state.mongodb.clone(),
             scan_id,
             temp_dir.path().to_path_buf().into(),
@@ -289,6 +294,7 @@ mod tests {
         let scan_id = ctx.state.mongodb.scans.start().await?;
 
         run_library_scan(
+            ctx.state.clone(),
             ctx.state.mongodb.clone(),
             scan_id,
             temp_dir.path().to_path_buf().into(),
@@ -328,6 +334,7 @@ mod tests {
         let scan_id = ctx.state.mongodb.scans.start().await?;
 
         run_library_scan(
+            ctx.state.clone(),
             ctx.state.mongodb.clone(),
             scan_id.clone(),
             temp_dir.path().to_path_buf().into(),
@@ -386,6 +393,7 @@ mod tests {
         let scan_id = ctx.state.mongodb.scans.start().await?;
 
         run_library_scan(
+            ctx.state.clone(),
             ctx.state.mongodb.clone(),
             scan_id.clone(),
             temp_dir.path().to_path_buf().into(),
@@ -444,6 +452,7 @@ mod tests {
         let scan_id = ctx.state.mongodb.scans.start().await?;
 
         run_library_scan(
+            ctx.state.clone(),
             ctx.state.mongodb.clone(),
             scan_id.clone(),
             temp_dir.path().to_path_buf().into(),
@@ -505,6 +514,7 @@ mod tests {
         let scan_id = ctx.state.mongodb.scans.start().await?;
 
         run_library_scan(
+            ctx.state.clone(),
             ctx.state.mongodb.clone(),
             scan_id,
             temp_dir.path().to_path_buf().into(),

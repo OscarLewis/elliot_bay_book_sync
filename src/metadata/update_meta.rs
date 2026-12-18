@@ -90,6 +90,7 @@ pub async fn update_metadata(
 
             let openlibrary_title = openlibrary_res.docs.first().map(|d| d.title.clone());
             let openlibrary_author_id = openlibrary_res.docs.first().map(|d| d.author_key.clone());
+            let openlibrary_series_key = openlibrary_res.docs.first().map(|d| d.series_key.clone());
 
             book.openlibrary_work = openlibrary_res
                 .docs
@@ -99,11 +100,15 @@ pub async fn update_metadata(
             book.openlibrary_author_id =
                 openlibrary_author_id.and_then(|keys| keys.into_iter().next());
 
+            book.openlibrary_series_id =
+                openlibrary_series_key.and_then(|keys| keys.into_iter().next());
+
             debug!(
                 title = book.title,
                 openlibrary_title = openlibrary_title,
                 openlibrary_work = book.openlibrary_work,
                 openlibrary_author_id = book.openlibrary_author_id,
+                openlibrary_series_id = book.openlibrary_series_id,
                 "OpenLibrary work found for book"
             );
 

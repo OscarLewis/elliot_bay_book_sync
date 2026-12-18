@@ -2,7 +2,7 @@ use std::path::Path;
 
 use crate::{
     error::AppError,
-    library::{SortBy, authors::AuthorBooks, book::Book},
+    library::{SortBy, authors::AuthorBooks, book::Book, series::SeriesBooks},
     metadata::editing::BookMetadataUpdate,
 };
 use chrono::{DateTime, Utc};
@@ -516,6 +516,54 @@ impl BookRepository {
             .await?;
 
         Ok(authors)
+    }
+
+    /// Returns every (series name, author) pair with the ids of its books,
+    /// ordered by position. Books without a series name are skipped.
+    pub async fn fetch_series(&self) -> Result<Vec<SeriesBooks>, AppError> {
+        let pipeline = vec![
+            doc! { "$match": { "series_name": { "$nin": [null, ""] } } },
+            // Sorting before grouping orders each series' `book_ids`.
+            doc! { "$sort": { "series_position": 1, "title": 1, "_id": 1 } },
+            // Books with a Hardcover series id group by it alone; others by (name, author).
+            doc! { "$addFields": {
+                "group_key": { "$ifNull": [
+                    "$hardcover_series_id",
+                    { "name": "$series_name", "author": { "$ifNull": ["$author", null] } },
+                ]},
+            }},
+            doc! { "$group": {
+                "_id": "$group_key",
+                "name": { "$first": "$series_name" },
+                "author": { "$first": "$author" },
+                "hardcover_series_id": { "$first": "$hardcover_series_id" },
+                "book_ids": { "$push": "$_id" },
+                "books_count": { "$sum": 1 },
+                "primary_books_count": { "$sum": { "$cond": [
+                    { "$isNumber": "$series_position" },
+                    { "$cond": [{ "$eq": [{ "$mod": ["$series_position", 1] }, 0] }, 1, 0] },
+                    0,
+                ]}},
+            }},
+            doc! { "$sort": { "name": 1, "author": 1 } },
+        ];
+
+        let collation = Collation::builder()
+            .locale("en")
+            .strength(CollationStrength::Secondary)
+            .numeric_ordering(true)
+            .build();
+
+        let series = self
+            .collection
+            .aggregate(pipeline)
+            .collation(collation)
+            .with_type::<SeriesBooks>()
+            .await?
+            .try_collect()
+            .await?;
+
+        Ok(series)
     }
 }
 

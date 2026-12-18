@@ -4,6 +4,8 @@ mod download;
 pub mod kepubify;
 mod library_list_handler;
 pub mod polish;
+pub mod series;
+pub mod shelves;
 pub mod sync;
 pub mod upload;
 pub use download::library_ui_download_handler;

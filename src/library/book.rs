@@ -60,6 +60,8 @@ pub struct Book {
     pub openlibrary_work: Option<String>,
     #[serde(default)]
     pub openlibrary_author_id: Option<String>,
+    #[serde(default)]
+    pub openlibrary_series_id: Option<String>,
     #[serde(default, with = "bson_chrono_datetime")]
     pub first_seen: DateTime<Utc>,
 }
@@ -100,6 +102,7 @@ impl Book {
             file_modified_at: Utc::now(),
             openlibrary_work: None,
             openlibrary_author_id: None,
+            openlibrary_series_id: None,
             first_seen: Utc::now(),
         }
     }

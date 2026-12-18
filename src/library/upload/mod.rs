@@ -137,6 +137,7 @@ pub(crate) async fn upload_book_handler(
         match state.mongodb.scans.start().await {
             Ok(scan_id) => {
                 tokio::spawn(run_library_scan(
+                    state.clone(),
                     state.mongodb.clone(),
                     scan_id.clone(),
                     state.config.library_path.clone(),
