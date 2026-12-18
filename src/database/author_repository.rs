@@ -137,6 +137,18 @@ impl AuthorRepository {
 
     pub async fn fetch_info(&self) -> Result<Vec<AuthorSummary>, AppError> {
         let pipeline = vec![
+            // Temporary key: last whitespace-separated word of full_name
+            doc! { "$set": {
+                "last_name_key": {
+                    "$arrayElemAt": [
+                        { "$split": [{ "$trim": { "input": "$full_name" } }, " "] },
+                        -1,
+                    ]
+                }
+            }},
+            // Sort before $lookup so we sort small docs (no embedded books arrays).
+            // $lookup preserves input order.
+            doc! { "$sort": { "last_name_key": 1, "full_name": 1 } },
             doc! { "$lookup": {
                 "from": "books",
                 "localField": "full_name",
@@ -147,8 +159,7 @@ impl AuthorRepository {
                 "_id": { "$toString": "$_id" }, // plain string in the JSON
                 "book_count": { "$size": "$books" },
             }},
-            doc! { "$unset": ["books", "book_ids"] },
-            doc! { "$sort": { "full_name": 1 } },
+            doc! { "$unset": ["books", "book_ids", "last_name_key"] },
         ];
 
         Ok(self

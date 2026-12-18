@@ -75,13 +75,16 @@ impl SeriesBookInfo {
     }
 }
 
-async fn build(state: &AppState, series: Vec<Series>) -> Result<Vec<SeriesInfoResponse>, AppError> {
+async fn build_series_info_response(
+    state: &AppState,
+    series: Vec<Series>,
+) -> Result<Vec<SeriesInfoResponse>, AppError> {
     let ids: Vec<ObjectId> = series
         .iter()
         .flat_map(|s| s.contained_books.iter().copied())
         .collect();
 
-    let by_id: HashMap<ObjectId, Book> = state
+    let books_by_id: HashMap<ObjectId, Book> = state
         .mongodb
         .books
         .fetch_by_ids(&ids)
@@ -92,13 +95,13 @@ async fn build(state: &AppState, series: Vec<Series>) -> Result<Vec<SeriesInfoRe
 
     series
         .into_iter()
-        .map(|s| SeriesInfoResponse::from_series(s, &by_id))
+        .map(|s| SeriesInfoResponse::from_series(s, &books_by_id))
         .collect()
 }
 
 pub async fn all_series_info(state: &AppState) -> Result<Vec<SeriesInfoResponse>, AppError> {
     let series = state.mongodb.series.find_all().await?;
-    build(state, series).await
+    build_series_info_response(state, series).await
 }
 
 pub async fn series_info_by_id(
@@ -112,7 +115,7 @@ pub async fn series_info_by_id(
         .await?
         .ok_or_else(|| AppError::NotFound("series not found".to_string()))?;
 
-    build(state, vec![series])
+    build_series_info_response(state, vec![series])
         .await?
         .pop()
         .ok_or_else(|| AppError::NotFound("series not found".to_string()))
