@@ -29,6 +29,10 @@ use crate::{
             all_series_info_handler, scan_series_handler, series_info_by_id_handler,
             update_all_series_metadata_handler, update_series_metadata_handler,
         },
+        shelves::{
+            shelf_add_books_handler, shelf_create_handler, shelf_delete_handler,
+            shelf_info_handler, shelf_remove_books_handler, shelves_info_handler,
+        },
     },
     metadata::{
         editing::editing_routes,
@@ -211,6 +215,18 @@ pub fn app(state: AppState) -> Router {
         .route("/authors/{author_id}/info", get(author_by_id_handler))
         .route("/series/info", get(all_series_info_handler))
         .route("/series/{series_id}/info", get(series_info_by_id_handler))
+        .route("/shelves/info", get(shelves_info_handler))
+        .route("/shelves/{shelf_id}/info", get(shelf_info_handler))
+        .route("/shelves/create", post(shelf_create_handler))
+        .route("/shelves/{shelf_id}", delete(shelf_delete_handler))
+        .route(
+            "/shelves/{shelf_id}/books/add",
+            post(shelf_add_books_handler),
+        )
+        .route(
+            "/shelves/{shelf_id}/books/remove",
+            post(shelf_remove_books_handler),
+        )
         .route(
             "/metadata/refresh/{book_doc_id}",
             post(refresh_single_book_metadata_handler),
