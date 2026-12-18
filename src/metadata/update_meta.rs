@@ -1,7 +1,7 @@
 use crate::{
     AppState,
     error::AppError,
-    library::{book::Book, polish::replace_book_cover},
+    library::{authors::scan_authors, book::Book, polish::replace_book_cover, series::scan_series},
     metadata::{
         epub::parse::parse_metadata_ebook, extract_images::extract_imgs_for_books,
         fetch_meta::fetch_metadata_for_book, match_results::match_metadata_for_book,
@@ -136,7 +136,9 @@ pub async fn update_metadata(
 
     let books_needing_images = state.mongodb.books.find_books_needing_images().await?;
 
-    extract_and_store_imgs(books_needing_images, state).await?;
+    extract_and_store_imgs(books_needing_images, state.clone()).await?;
+    scan_authors(state.clone()).await?;
+    scan_series(state).await?;
 
     debug!("Finished metadata refresh");
     Ok(())
