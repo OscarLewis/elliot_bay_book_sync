@@ -59,6 +59,14 @@ impl ShelvesRepository {
         Ok(self.collection.find_one(doc! { "_id": id }).await?)
     }
 
+    /// Finds a shelf by its unique `ebbooks_slug`.
+    pub async fn find_by_slug(&self, slug: &str) -> Result<Option<Shelf>, AppError> {
+        Ok(self
+            .collection
+            .find_one(doc! { "ebbooks_slug": slug })
+            .await?)
+    }
+
     /// Returns every shelf, sorted by title.
     pub async fn find_all(&self) -> Result<Vec<Shelf>, AppError> {
         Ok(self

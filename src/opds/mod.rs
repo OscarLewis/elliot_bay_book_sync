@@ -3,6 +3,7 @@ use crate::{
     api::{images::image_handler_with_quality, middleware::sync_auth_middleware},
     error::AppError,
     library::{SortBy, book::Book},
+    opds::shelf_router::shelf_books,
 };
 use axum::{
     Router,
@@ -20,7 +21,9 @@ use std::fmt::Write;
 use tower::ServiceExt;
 use tower_http::services::ServeFile;
 use tracing::debug;
-
+mod renderer;
+mod shelf_router;
+pub(crate) use renderer::BookFeed;
 const PAGE_SIZE: i64 = 40;
 const NAV_TYPE: &str = "application/atom+xml;profile=opds-catalog;kind=navigation";
 const ACQ_TYPE: &str = "application/atom+xml;profile=opds-catalog;kind=acquisition";
@@ -32,6 +35,7 @@ pub fn opds_routes(state: AppState) -> Router<AppState> {
         .route("/opds/{token}", get(root))
         .route("/opds/{token}/", get(root))
         .route("/opds/{token}/all", get(all_books))
+        .route("/opds/{token}/shelf/{shelf_slug}", get(shelf_books))
         .route("/opds/{token}/download/{book_id}", get(download))
         // Same handler as the Kobo cover route, but without the Governor limiter
         .route(
@@ -68,6 +72,20 @@ struct PageParams {
     page: Option<u64>,
     #[serde(default)]
     sort: SortBy,
+}
+
+impl PageParams {
+    /// 1-based page number, clamped to at least 1.
+    fn page(&self) -> u64 {
+        self.page.unwrap_or(1).max(1)
+    }
+}
+
+/// Number of books to skip for a 1-based page number.
+fn skip_for(page: u64) -> u64 {
+    page.saturating_sub(1)
+        .saturating_mul(PAGE_SIZE as u64)
+        .min(i64::MAX as u64)
 }
 
 fn esc(s: &str) -> String {
@@ -132,12 +150,9 @@ async fn all_books(
     OriginalUri(uri): OriginalUri,
     Query(params): Query<PageParams>,
 ) -> Result<Response, AppError> {
-    let page = params.page.unwrap_or(1).max(1);
+    let page = params.page();
     let sort = params.sort;
-    let skip = page
-        .saturating_sub(1)
-        .saturating_mul(PAGE_SIZE as u64)
-        .min(i64::MAX as u64);
+    let skip = skip_for(page);
 
     debug!(page, ?sort, skip, "OPDS request received");
 
@@ -160,45 +175,18 @@ async fn all_books(
         }
     };
 
-    let base = format!("/opds/{token}");
-
-    let mut out = String::new();
-    feed_header(
-        &mut out,
-        "urn:ebbooks:all",
-        "Books",
-        &uri.to_string(),
-        &base,
-        ACQ_TYPE,
-    );
-
-    // Only include a previous-page link when we're beyond the first page.
-    if page > 1 {
-        let _ = writeln!(
-            out,
-            r#"<link rel="previous" href="{base}/all?page={}&amp;sort={}" type="{ACQ_TYPE}"/>"#,
-            page - 1,
-            sort.as_str()
-        );
+    Ok(BookFeed {
+        id: "urn:ebbooks:all",
+        title: "Books",
+        token: &token,
+        path: &format!("/opds/{token}/all"),
+        uri: &uri,
+        page,
+        sort,
+        books: &books,
+        total,
     }
-
-    // Only include a next-page link when there are more books to show.
-    if skip.saturating_add(books.len() as u64) < total {
-        let _ = writeln!(
-            out,
-            r#"<link rel="next" href="{base}/all?page={}&amp;sort={}" type="{ACQ_TYPE}"/>"#,
-            page + 1,
-            sort.as_str()
-        );
-    }
-
-    for book in &books {
-        write_entry(&mut out, book, &base);
-    }
-
-    out.push_str("</feed>");
-
-    Ok(([(header::CONTENT_TYPE, ACQ_TYPE)], out).into_response())
+    .render())
 }
 
 fn mime_for(book: &Book) -> &'static str {
