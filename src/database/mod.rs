@@ -1,8 +1,17 @@
+mod author_repository;
 mod book_repository;
+mod device_repository;
+pub mod name_collation;
 mod scan_repository;
+mod series_repository;
+mod shelf_repository;
 mod sync_repository;
+pub use author_repository::AuthorRepository;
 pub use book_repository::BookRepository;
+pub use device_repository::DeviceRepository;
 pub use scan_repository::ScanRepository;
+pub use series_repository::SeriesRepository;
+pub use shelf_repository::ShelvesRepository;
 pub mod bson_chrono_datetime;
 pub mod bson_jiff_datatime;
 use crate::error::AppError;
@@ -15,6 +24,10 @@ pub struct MongoDatabase {
     pub books: BookRepository,
     pub scans: ScanRepository,
     pub syncs: SyncRepository,
+    pub devices: DeviceRepository,
+    pub authors: AuthorRepository,
+    pub series: SeriesRepository,
+    pub shelves: ShelvesRepository,
 }
 
 impl MongoDatabase {
@@ -26,6 +39,10 @@ impl MongoDatabase {
             books: BookRepository::new(&db).await?,
             scans: ScanRepository::new(&db).await?,
             syncs: SyncRepository::new(&db).await?,
+            devices: DeviceRepository::new(&db).await?,
+            authors: AuthorRepository::new(&db).await?,
+            series: SeriesRepository::new(&db).await?,
+            shelves: ShelvesRepository::new(&db).await?,
             db,
         })
     }

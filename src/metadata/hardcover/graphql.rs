@@ -1,11 +1,11 @@
 use graphql_client::GraphQLQuery;
 use reqwest::Client;
 use serde::Serialize;
-use std::fs::OpenOptions;
 use std::io::Write;
+use std::{collections::HashMap, fs::OpenOptions};
 use tracing::{debug, info, trace};
 
-use crate::error::AppError;
+use crate::{api::auth, error::AppError};
 
 #[allow(non_camel_case_types, dead_code)]
 mod scalars {
@@ -35,6 +35,15 @@ mod scalars {
 #[derive(GraphQLQuery)]
 #[graphql(
     schema_path = "queries/schema.json",
+    query_path = "queries/book_by_pk_with_editions.graphql",
+    custom_scalars_module = "scalars",
+    response_derives = "Serialize"
+)]
+pub struct BookWithEditionsByPK;
+
+#[derive(GraphQLQuery)]
+#[graphql(
+    schema_path = "queries/schema.json",
     query_path = "queries/book_by_pk.graphql",
     custom_scalars_module = "scalars",
     response_derives = "Serialize"
@@ -49,6 +58,141 @@ pub struct BookByPK;
     response_derives = "Serialize"
 )]
 pub struct SearchBooks;
+
+#[derive(GraphQLQuery)]
+#[graphql(
+    schema_path = "queries/schema.json",
+    query_path = "queries/authors_by_ids.graphql",
+    custom_scalars_module = "scalars",
+    response_derives = "Serialize"
+)]
+pub struct AuthorsByIds;
+
+#[derive(GraphQLQuery)]
+#[graphql(
+    schema_path = "queries/schema.json",
+    query_path = "queries/book_by_slug.graphql",
+    custom_scalars_module = "scalars",
+    response_derives = "Serialize"
+)]
+pub struct BookBySlug;
+
+#[derive(GraphQLQuery)]
+#[graphql(
+    schema_path = "queries/schema.json",
+    query_path = "queries/series_by_id.graphql",
+    custom_scalars_module = "scalars",
+    response_derives = "Serialize"
+)]
+pub struct SeriesByIds;
+
+pub type HardcoverSeries = series_by_ids::SeriesByIdsSeries;
+
+pub async fn series_by_ids_query(
+    authorization_token: &str,
+    ids: &[i64],
+) -> Result<HashMap<i64, HardcoverSeries>, AppError> {
+    let client = Client::new();
+
+    let request_body = SeriesByIds::build_query(series_by_ids::Variables { ids: ids.to_vec() });
+
+    let response = client
+        .post("https://api.hardcover.app/v1/graphql")
+        .bearer_auth(authorization_token)
+        .json(&request_body)
+        .send()
+        .await?
+        .error_for_status()?
+        .json::<graphql_client::Response<series_by_ids::ResponseData>>()
+        .await?;
+
+    trace!(?response.errors, "Hardcover response for series batch");
+
+    if let Some(errors) = response.errors.as_ref().filter(|e| !e.is_empty()) {
+        return Err(AppError::Internal(format!(
+            "Hardcover GraphQL errors: {errors:?}"
+        )));
+    }
+
+    Ok(response
+        .data
+        .map(|d| d.series)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|s| (s.id, s))
+        .collect())
+}
+
+pub type HardcoverAuthor = authors_by_ids::AuthorsByIdsAuthors;
+pub async fn authors_by_ids_query(
+    authorization_token: &str,
+    ids: &[i64],
+) -> Result<HashMap<i64, HardcoverAuthor>, AppError> {
+    let client = Client::new();
+
+    let request_body = AuthorsByIds::build_query(authors_by_ids::Variables { ids: ids.to_vec() });
+
+    let response = client
+        .post("https://api.hardcover.app/v1/graphql")
+        .bearer_auth(authorization_token)
+        .json(&request_body)
+        .send()
+        .await?
+        .error_for_status()?
+        .json::<graphql_client::Response<authors_by_ids::ResponseData>>()
+        .await?;
+
+    trace!(?response.errors, "Hardcover response for authors batch");
+
+    if let Some(errors) = response.errors.as_ref().filter(|e| !e.is_empty()) {
+        return Err(AppError::Internal(format!(
+            "Hardcover GraphQL errors: {errors:?}"
+        )));
+    }
+
+    Ok(response
+        .data
+        .map(|d| d.authors)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|a| (a.id, a))
+        .collect())
+}
+
+// TODO hook this into reconcile flow
+pub type HardcoverBookBySlug = book_by_slug::BookBySlugBooks;
+pub async fn book_by_slug_query(
+    authorization_token: &str,
+    slug: &str,
+) -> Result<Option<HardcoverBookBySlug>, AppError> {
+    let client = Client::new();
+
+    let variables = book_by_slug::Variables {
+        slug: Some(slug.to_string()),
+    };
+
+    let request_body = BookBySlug::build_query(variables);
+
+    let response = client
+        .post("https://api.hardcover.app/v1/graphql")
+        .bearer_auth(authorization_token)
+        .json(&request_body)
+        .send()
+        .await?
+        .error_for_status()?;
+
+    let response = response
+        .json::<graphql_client::Response<book_by_slug::ResponseData>>()
+        .await?;
+
+    trace!(?response.errors, "Hardcover response");
+
+    let Some(data) = response.data else {
+        return Ok(None);
+    };
+
+    Ok(data.books.into_iter().next())
+}
 
 pub type HardcoverBookByPK = book_by_pk::BookByPkBooksByPk;
 pub async fn book_by_pk_query(
@@ -111,6 +255,39 @@ pub async fn search_books_query(
     Ok(response.data.and_then(|d| d.search))
 }
 
+pub type HardcoverBookWithEditions = book_with_editions_by_pk::BookWithEditionsByPkBooksByPk;
+pub async fn book_with_editions_by_pk_query(
+    authorization_token: &str,
+    id: u64,
+) -> Result<Option<HardcoverBookWithEditions>, AppError> {
+    let id = i64::try_from(id).map_err(|_| AppError::InvalidId(id))?;
+    let client = Client::new();
+
+    let variables = book_with_editions_by_pk::Variables { id };
+
+    let request_body = BookWithEditionsByPK::build_query(variables);
+
+    let response = client
+        .post("https://api.hardcover.app/v1/graphql")
+        .bearer_auth(authorization_token)
+        .json(&request_body)
+        .send()
+        .await?
+        .error_for_status()?;
+
+    let response = response
+        .json::<graphql_client::Response<book_with_editions_by_pk::ResponseData>>()
+        .await?;
+
+    trace!(?response.errors, "Hardcover response");
+
+    let Some(data) = response.data else {
+        return Ok(None);
+    };
+
+    Ok(data.books_by_pk)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -139,6 +316,7 @@ mod tests {
 
         Ok(())
     }
+
     #[test(tokio::test)]
     async fn test_single_book_search() -> Result<(), Box<dyn std::error::Error>> {
         dotenv().ok();

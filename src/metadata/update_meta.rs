@@ -1,7 +1,7 @@
 use crate::{
     AppState,
     error::AppError,
-    library::book::Book,
+    library::{authors::scan_authors, book::Book, polish::replace_book_cover, series::scan_series},
     metadata::{
         epub::parse::parse_metadata_ebook, extract_images::extract_imgs_for_books,
         fetch_meta::fetch_metadata_for_book, match_results::match_metadata_for_book,
@@ -38,10 +38,25 @@ pub async fn update_metadata(
             let search_results = fetch_metadata_for_book(token, &book.name, &metadata).await?;
             let result = match_metadata_for_book(&book.name, search_results, &metadata).await?;
 
+            let mut authors = result
+                .contributions
+                .iter()
+                .filter_map(|c| c.author.as_ref());
+
+            let author = match metadata.author.as_deref() {
+                Some(epub) => authors.max_by(|a, b| {
+                    jaro_winkler(epub, &a.name).total_cmp(&jaro_winkler(epub, &b.name))
+                }),
+                None => authors.next(),
+            };
+
             book.hardcover_id = Some(result.id);
             book.hardcover_slug = Some(result.slug);
             book.title = Some(result.title);
             book.description = result.description;
+
+            book.hardcover_author_id = author.map(|a| a.id); // new field on Book
+            book.author = author.map(|a| a.name.clone());
 
             book.hardcover_series_id = result
                 .featured_series
@@ -68,21 +83,34 @@ pub async fn update_metadata(
 
             book.hardcover_img_url = result.image.as_ref().and_then(|image| image.url.clone());
 
-            book.author = metadata
-                .author
-                .as_deref()
-                .and_then(|epub_author| {
-                    result
-                        .author_names
-                        .iter()
-                        .max_by(|a, b| {
-                            let a_score = jaro_winkler(epub_author, a);
-                            let b_score = jaro_winkler(epub_author, b);
-                            a_score.total_cmp(&b_score)
-                        })
-                        .cloned()
-                })
-                .or_else(|| result.author_names.first().cloned());
+            let openlibrary_res = state
+                .openlibrary_client
+                .search(metadata.title.as_deref(), metadata.author.as_deref())
+                .await?;
+
+            let openlibrary_title = openlibrary_res.docs.first().map(|d| d.title.clone());
+            let openlibrary_author_id = openlibrary_res.docs.first().map(|d| d.author_key.clone());
+            let openlibrary_series_key = openlibrary_res.docs.first().map(|d| d.series_key.clone());
+
+            book.openlibrary_work = openlibrary_res
+                .docs
+                .first()
+                .map(|d| d.key.trim_start_matches("/works/").to_string());
+
+            book.openlibrary_author_id =
+                openlibrary_author_id.and_then(|keys| keys.into_iter().next());
+
+            book.openlibrary_series_id =
+                openlibrary_series_key.and_then(|keys| keys.into_iter().next());
+
+            debug!(
+                title = book.title,
+                openlibrary_title = openlibrary_title,
+                openlibrary_work = book.openlibrary_work,
+                openlibrary_author_id = book.openlibrary_author_id,
+                openlibrary_series_id = book.openlibrary_series_id,
+                "OpenLibrary work found for book"
+            );
 
             book.has_metadata = true;
         } else {
@@ -96,6 +124,8 @@ pub async fn update_metadata(
             book.author = metadata.author;
             book.has_metadata = true;
         }
+        let same = book.same_metadata(&before);
+        debug!(book_id = ?book_id, had_metadata, same, "Metadata comparison");
         if had_metadata && book.same_metadata(&before) {
             debug!(book_id = ?book_id, "Metadata unchanged, skipping update");
             continue;
@@ -106,9 +136,49 @@ pub async fn update_metadata(
 
     let books_needing_images = state.mongodb.books.find_books_needing_images().await?;
 
-    extract_imgs_for_books(books_needing_images, state, true).await?;
+    extract_and_store_imgs(books_needing_images, state.clone()).await?;
+    scan_authors(state.clone()).await?;
+    scan_series(state).await?;
 
     debug!("Finished metadata refresh");
+    Ok(())
+}
+
+/// Extract images and persist the image fields with a partial update.
+/// For batch callers that don't hold a mutable `Book` to write afterwards.
+pub(crate) async fn extract_and_store_imgs(
+    book_list: Vec<Book>,
+    state: AppState,
+) -> Result<(), AppError> {
+    let results = extract_imgs_for_books(book_list, state.clone(), true).await?;
+
+    for (book_id, path) in results {
+        let path_str = path.to_string_lossy();
+
+        if !state.mongodb.books.set_image(book_id, &path_str).await? {
+            tracing::warn!(book_id = %book_id, "set_image matched no document");
+            continue;
+        }
+
+        if let Some(ebook_polish) = state.ebook_polish_path.clone() {
+            let book = state
+                .mongodb
+                .books
+                .find_by_id(book_id)
+                .await?
+                .ok_or_else(|| AppError::NotFound(format!("book {book_id} not found")))?;
+
+            replace_book_cover(
+                &state.mongodb.books,
+                book_id,
+                ebook_polish,
+                &book.path,
+                &path,
+            )
+            .await?;
+        }
+    }
+
     Ok(())
 }
 

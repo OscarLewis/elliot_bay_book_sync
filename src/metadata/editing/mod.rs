@@ -6,10 +6,13 @@ pub(crate) mod replace_cover_img;
 
 use crate::{
     AppState,
+    api::book_info::BookInfoResponse,
     error::AppError,
+    library::{polish::ebook_polish_replace_cover_handler, upload::upload_book_handler},
     metadata::editing::{
-        edit_patch::Patch, reconcile_metadata_with_slug::reconcile_book_with_hc,
-        replace_cover_img::upload_cover_img_handler,
+        edit_patch::Patch,
+        reconcile_metadata_with_slug::reconcile_book_with_hc_handler,
+        replace_cover_img::{set_cover_from_url_handler, upload_cover_img_handler},
     },
 };
 use axum::{
@@ -25,16 +28,34 @@ use serde::Deserialize;
 pub(crate) fn editing_routes(state: AppState) -> Router<AppState> {
     Router::new()
         .route("/books/{id}/metadata", patch(edit_metadata_handler))
-        .route("/books/{id}/reconcile", post(reconcile_book_with_hc))
-        .merge(img_upload_routes(state.clone()))
+        .route(
+            "/books/{id}/reconcile",
+            post(reconcile_book_with_hc_handler),
+        )
+        .merge(upload_routes(state.clone()))
         .with_state(state)
 }
 
-pub(crate) fn img_upload_routes(state: AppState) -> Router<AppState> {
+pub(crate) fn upload_routes(state: AppState) -> Router<AppState> {
     Router::new()
-        .route("/books/{id}/cover/upload", post(upload_cover_img_handler))
-        // axum's default body limit is 2 MB; raise it for cover images.
-        .layer(DefaultBodyLimit::max(10 * 1024 * 1024))
+        .route(
+            "/books/{id}/cover/upload",
+            post(upload_cover_img_handler).layer(DefaultBodyLimit::max(10 * 1024 * 1024)),
+        )
+        .route(
+            "/books/{id}/cover/url",
+            post(set_cover_from_url_handler).layer(DefaultBodyLimit::max(10 * 1024 * 1024)),
+        )
+        .route(
+            "/books/{book_id}/cover/polish",
+            post(ebook_polish_replace_cover_handler),
+        )
+        .route(
+            "/books/upload",
+            post(upload_book_handler)
+                // ebooks with lots of images can be large
+                .layer(DefaultBodyLimit::max(200 * 1024 * 1024)),
+        )
         .with_state(state)
 }
 
@@ -76,7 +97,7 @@ pub async fn edit_metadata_handler(
 
     // Return the fresh document so the client doesn't need a second request.
     match books.find_by_id(id).await? {
-        Some(book) => Ok(Json(book).into_response()),
+        Some(book) => Ok(Json(BookInfoResponse::from(book)).into_response()),
         None => Ok(StatusCode::NOT_FOUND.into_response()), // deleted between calls
     }
 }
@@ -89,6 +110,12 @@ pub struct BookMetadataUpdate {
     pub series_name: Patch<String>,
     pub series_position: Patch<f64>,
     pub description: Patch<String>,
+    #[serde(default)]
+    pub hardcover_slug: Patch<String>,
+    #[serde(default)]
+    pub hardcover_id: Patch<i64>,
+    #[serde(default)]
+    pub openlibrary_work: Patch<String>,
 }
 
 impl BookMetadataUpdate {
@@ -100,6 +127,8 @@ impl BookMetadataUpdate {
             author: self.author.trimmed(),
             series_name: self.series_name.trimmed(),
             description: self.description.trimmed(),
+            hardcover_slug: self.hardcover_slug.trimmed(),
+            openlibrary_work: self.openlibrary_work.trimmed(),
             ..self
         }
     }
@@ -121,6 +150,12 @@ impl BookMetadataUpdate {
         self.series_position
             .apply("series_position", &mut set, &mut unset);
         self.description.apply("description", &mut set, &mut unset);
+        self.hardcover_slug
+            .apply("hardcover_slug", &mut set, &mut unset);
+        self.hardcover_id
+            .apply("hardcover_id", &mut set, &mut unset);
+        self.openlibrary_work
+            .apply("openlibrary_work", &mut set, &mut unset);
 
         let mut update = doc! { "$set": set };
 

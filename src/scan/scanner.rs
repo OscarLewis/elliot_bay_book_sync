@@ -1,11 +1,14 @@
+use crate::AppState;
 use crate::database::bson_chrono_datetime::bson_chrono_datetime;
+use crate::device::subscribe_to_all_books_handler;
+use crate::library::authors::scan_authors;
 use crate::{database::MongoDatabase, error::AppError, library::book::Book};
 use chrono::{DateTime, Utc};
 use mongodb::bson::oid::ObjectId;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::{path::Path, sync::Arc};
 use tokio::fs;
-use tracing::{debug, error, info};
+use tracing::{debug, error, info, warn};
 use uuid::Uuid;
 #[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ScanResponse {
@@ -72,7 +75,7 @@ pub async fn scan_library(scan_dir: &Path) -> Result<Vec<Book>, AppError> {
             if path.is_file() {
                 let is_supported = matches!(path.extension(), Some(ext) if ext == "epub" || ext == "kepub")
                     || (
-                        // Check to see if a file as a title like 'Book Name.kepub.epub' - that's supported just fine
+                        // Check to see if a file has a title like 'Book Name.kepub.epub' - that's supported just fine
                         path.file_stem()
                             .and_then(|stem| Path::new(stem).extension())
                             .is_some_and(|ext| ext == "kepub")
@@ -94,6 +97,7 @@ pub async fn scan_library(scan_dir: &Path) -> Result<Vec<Book>, AppError> {
 }
 
 pub(crate) async fn run_library_scan(
+    state: AppState,
     mongodb: Arc<MongoDatabase>,
     scan_document_id: ObjectId,
     library_path: Arc<std::path::Path>,
@@ -113,6 +117,8 @@ pub(crate) async fn run_library_scan(
             let mut new_books = Vec::new();
             let mut updated_books: Vec<(ObjectId, u64, DateTime<Utc>)> = Vec::new();
             let mut skipped_books: Vec<(ObjectId, Book)> = Vec::new();
+            let devices_needed_to_subscribe_automatically =
+                mongodb.devices.fetch_subscribed_to_all().await?;
 
             for book in book_list {
                 let book_path_str = book
@@ -148,16 +154,38 @@ pub(crate) async fn run_library_scan(
             }
 
             let batch_res = if !new_books.is_empty() {
-                mongodb.books.insert_many(&mut new_books).await.map(|ids| {
-                    info!(
-                        added_count = ids.len(),
-                        "Successfully batch-persisted new books to MongoDB"
-                    );
+                match mongodb.books.insert_many(&mut new_books).await {
+                    Ok(ids) => {
+                        info!(
+                            added_count = ids.len(),
+                            "Successfully batch-persisted new books to MongoDB"
+                        );
 
-                    ids.into_iter()
-                        .map(|id| id.to_hex())
-                        .collect::<Vec<String>>()
-                })
+                        for device in &devices_needed_to_subscribe_automatically {
+                            let Some(device_id) = device.id else {
+                                continue;
+                            };
+
+                            if let Err(e) = mongodb
+                                .devices
+                                .subscribe_to_all_books(device_id, &ids)
+                                .await
+                            {
+                                warn!(
+                                    device_id = %device_id,
+                                    error = ?e,
+                                    "Failed to auto-subscribe device to new books"
+                                );
+                            }
+                        }
+
+                        Ok(ids
+                            .into_iter()
+                            .map(|id| id.to_hex())
+                            .collect::<Vec<String>>())
+                    }
+                    Err(e) => Err(e),
+                }
             } else {
                 info!(
                     skipped_count,
@@ -179,7 +207,8 @@ pub(crate) async fn run_library_scan(
                 .scans
                 .mark_completed(scan_document_id, added_count, updated_count, skipped_count)
                 .await?;
-
+            // TODO Scan authors here?
+            scan_authors(state).await?;
             Ok(())
         }
         Err(err) => {
@@ -225,6 +254,7 @@ mod tests {
         let scan_id = ctx.state.mongodb.scans.start().await?;
 
         run_library_scan(
+            ctx.state.clone(),
             ctx.state.mongodb.clone(),
             scan_id,
             temp_dir.path().to_path_buf().into(),
@@ -264,6 +294,7 @@ mod tests {
         let scan_id = ctx.state.mongodb.scans.start().await?;
 
         run_library_scan(
+            ctx.state.clone(),
             ctx.state.mongodb.clone(),
             scan_id,
             temp_dir.path().to_path_buf().into(),
@@ -303,6 +334,7 @@ mod tests {
         let scan_id = ctx.state.mongodb.scans.start().await?;
 
         run_library_scan(
+            ctx.state.clone(),
             ctx.state.mongodb.clone(),
             scan_id.clone(),
             temp_dir.path().to_path_buf().into(),
@@ -361,6 +393,7 @@ mod tests {
         let scan_id = ctx.state.mongodb.scans.start().await?;
 
         run_library_scan(
+            ctx.state.clone(),
             ctx.state.mongodb.clone(),
             scan_id.clone(),
             temp_dir.path().to_path_buf().into(),
@@ -419,6 +452,7 @@ mod tests {
         let scan_id = ctx.state.mongodb.scans.start().await?;
 
         run_library_scan(
+            ctx.state.clone(),
             ctx.state.mongodb.clone(),
             scan_id.clone(),
             temp_dir.path().to_path_buf().into(),
@@ -480,6 +514,7 @@ mod tests {
         let scan_id = ctx.state.mongodb.scans.start().await?;
 
         run_library_scan(
+            ctx.state.clone(),
             ctx.state.mongodb.clone(),
             scan_id,
             temp_dir.path().to_path_buf().into(),

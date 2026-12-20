@@ -18,4 +18,6 @@ pub struct SyncedBookDocument {
     pub last_synced_at: DateTime<Utc>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub entitlement_hash: Option<String>,
+    #[serde(default)]
+    pub device_sync_key: Option<String>,
 }

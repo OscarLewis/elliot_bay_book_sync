@@ -50,6 +50,7 @@ mod tests {
             synced_at: Utc::now(),
             last_synced_at: Utc::now(),
             entitlement_hash: None,
+            device_sync_key: Some("test_key".to_owned()),
         };
 
         ctx.state.mongodb.syncs.insert(&mut synced_book).await?;

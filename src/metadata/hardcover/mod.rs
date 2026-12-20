@@ -1,1 +1,1 @@
-pub(super) mod graphql;
+pub mod graphql;

@@ -10,6 +10,7 @@ use crate::{
         epub::parse::EpubDiskMetadata,
         fetch_meta::{IntermediateBookSearchResult, fetch_metadata_for_book},
         match_results::match_metadata_for_book,
+        openlibrary,
     },
 };
 
@@ -20,25 +21,35 @@ pub struct BookSearchForm {
     pub author: Option<String>,
     pub series: Option<String>,
     pub series_position: Option<f64>,
+    pub hardcover_id: Option<i64>,
 }
 
 #[axum::debug_handler]
 pub(crate) async fn search_hc_for_book_handler(
     extract::State(state): extract::State<AppState>,
     extract::Json(form): extract::Json<BookSearchForm>,
-) -> Result<Json<BookSearchResult>, AppError> {
+) -> Result<Json<Vec<BookSearchResult>>, AppError> {
     Ok(Json(search_hc_for_book(&state, form).await?))
 }
 
 #[derive(Debug, Serialize)]
 pub struct BookSearchResult {
-    pub matched_book: IntermediateBookSearchResult,
-    pub all_results: Vec<IntermediateBookSearchResult>,
+    #[serde(flatten)]
+    pub book: IntermediateBookSearchResult,
+    pub is_best_match: bool,
 }
+// TODO Order matches by priority with the best result first - flag it in response no need for this weird json {} {}
+
 pub(crate) async fn search_hc_for_book(
     state: &AppState,
     form: BookSearchForm,
-) -> Result<BookSearchResult, AppError> {
+) -> Result<Vec<BookSearchResult>, AppError> {
+    if form.hardcover_id.is_some() {
+        debug!(
+            form.hardcover_id,
+            form.title, "Hardcover search triggered with HC ID already set"
+        )
+    }
     let Some(token) = state.hardcover_api_token.as_deref() else {
         return Err(AppError::Internal(
             "Hardcover API token not set".to_string(),
@@ -59,13 +70,83 @@ pub(crate) async fn search_hc_for_book(
     };
 
     let title = form.title.unwrap_or_default();
-    let results = fetch_metadata_for_book(token, &title, &metadata).await?;
-    let matched_book = match_metadata_for_book(&title, results.clone(), &metadata).await?;
+    let mut results = fetch_metadata_for_book(token, &title, &metadata).await?;
+    let best = match_metadata_for_book(&title, results.clone(), &metadata).await?;
 
-    debug!(?matched_book, "Matched Hardcover search result for book");
+    debug!(?best, "Matched Hardcover search result for book");
 
-    Ok(BookSearchResult {
-        matched_book,
-        all_results: results,
-    })
+    // Drop the best match from the list so it isn't returned twice
+    results.retain(|book| book.id != best.id);
+
+    let best = BookSearchResult {
+        book: best,
+        is_best_match: true,
+    };
+    let others = results.into_iter().map(|book| BookSearchResult {
+        book,
+        is_best_match: false,
+    });
+
+    Ok(std::iter::once(best).chain(others).collect())
+}
+
+#[axum::debug_handler]
+pub(crate) async fn search_openlibrary_for_book_handler(
+    extract::State(state): extract::State<AppState>,
+    extract::Json(form): extract::Json<BookSearchForm>,
+) -> Result<Json<Vec<OpenLibraryBookResult>>, AppError> {
+    let title = form
+        .title
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    let author = form
+        .author
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+
+    if title.is_none() && author.is_none() {
+        return Err(AppError::BadRequest(
+            "at least one of title or author is required".to_string(),
+        ));
+    }
+    let res = state.openlibrary_client.search(title, author).await?;
+
+    Ok(Json(res.docs.into_iter().map(Into::into).collect()))
+}
+
+#[derive(Debug, Serialize)]
+pub struct OpenLibraryBookResult {
+    pub work_key: String,
+    pub url: String,
+    pub title: String,
+    pub subtitle: Option<String>,
+    pub authors: Vec<String>,
+    pub first_publish_year: Option<i32>,
+    pub edition_count: Option<u32>,
+    pub cover_url: Option<String>,
+    pub isbns: Vec<String>,
+    pub languages: Vec<String>,
+    pub series: Option<String>,
+    pub series_position: Option<String>,
+}
+
+impl From<openlibrary::Doc> for OpenLibraryBookResult {
+    fn from(d: openlibrary::Doc) -> Self {
+        Self {
+            url: d.url(),
+            cover_url: d.cover_url('L'),
+            work_key: d.key,
+            title: d.title,
+            subtitle: d.subtitle,
+            authors: d.author_name,
+            first_publish_year: d.first_publish_year,
+            edition_count: d.edition_count,
+            isbns: d.isbn,
+            languages: d.language,
+            series: d.series_name.into_iter().next(),
+            series_position: d.series_position.into_iter().next(),
+        }
+    }
 }

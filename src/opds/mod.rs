@@ -2,7 +2,8 @@ use crate::{
     AppState,
     api::{images::image_handler_with_quality, middleware::sync_auth_middleware},
     error::AppError,
-    library::book::Book,
+    library::{SortBy, book::Book},
+    opds::shelf_router::shelf_books,
 };
 use axum::{
     Router,
@@ -19,7 +20,10 @@ use serde::Deserialize;
 use std::fmt::Write;
 use tower::ServiceExt;
 use tower_http::services::ServeFile;
-
+use tracing::debug;
+mod renderer;
+mod shelf_router;
+pub(crate) use renderer::BookFeed;
 const PAGE_SIZE: i64 = 40;
 const NAV_TYPE: &str = "application/atom+xml;profile=opds-catalog;kind=navigation";
 const ACQ_TYPE: &str = "application/atom+xml;profile=opds-catalog;kind=acquisition";
@@ -31,6 +35,7 @@ pub fn opds_routes(state: AppState) -> Router<AppState> {
         .route("/opds/{token}", get(root))
         .route("/opds/{token}/", get(root))
         .route("/opds/{token}/all", get(all_books))
+        .route("/opds/{token}/shelf/{shelf_slug}", get(shelf_books))
         .route("/opds/{token}/download/{book_id}", get(download))
         // Same handler as the Kobo cover route, but without the Governor limiter
         .route(
@@ -40,9 +45,47 @@ pub fn opds_routes(state: AppState) -> Router<AppState> {
         .route_layer(middleware::from_fn_with_state(state, sync_auth_middleware))
 }
 
+/// Returns `None` for the legacy library-wide key, or the device's
+/// subscribed book IDs for a registered device token.
+async fn subscribed_book_ids(
+    state: &AppState,
+    token: &str,
+) -> Result<Option<Vec<ObjectId>>, AppError> {
+    // The legacy key retains access to the entire library.
+    if token == state.config.ebbooks_auth_key {
+        return Ok(None);
+    }
+
+    // A non-legacy token must belong to a registered device.
+    let device = state
+        .mongodb
+        .devices
+        .find_by_sync_key(token)
+        .await?
+        .ok_or_else(|| AppError::NotFound("Device not found".into()))?;
+
+    Ok(Some(device.subscribed_books))
+}
+
 #[derive(Deserialize)]
 struct PageParams {
     page: Option<u64>,
+    #[serde(default)]
+    sort: SortBy,
+}
+
+impl PageParams {
+    /// 1-based page number, clamped to at least 1.
+    fn page(&self) -> u64 {
+        self.page.unwrap_or(1).max(1)
+    }
+}
+
+/// Number of books to skip for a 1-based page number.
+fn skip_for(page: u64) -> u64 {
+    page.saturating_sub(1)
+        .saturating_mul(PAGE_SIZE as u64)
+        .min(i64::MAX as u64)
 }
 
 fn esc(s: &str) -> String {
@@ -107,42 +150,43 @@ async fn all_books(
     OriginalUri(uri): OriginalUri,
     Query(params): Query<PageParams>,
 ) -> Result<Response, AppError> {
-    let page = params.page.unwrap_or(1).max(1);
-    let skip = (page - 1) * PAGE_SIZE as u64;
-    let (books, total) = state.mongodb.books.fetch_page(skip, PAGE_SIZE).await?;
+    let page = params.page();
+    let sort = params.sort;
+    let skip = skip_for(page);
 
-    let base = format!("/opds/{token}");
+    debug!(page, ?sort, skip, "OPDS request received");
 
-    let mut out = String::new();
-    feed_header(
-        &mut out,
-        "urn:ebbooks:all",
-        "All books",
-        &uri.to_string(),
-        &base,
-        ACQ_TYPE,
-    );
+    // The legacy key sees the whole library. Device keys only see
+    // books that have been subscribed to that device.
+    let (books, total) = match subscribed_book_ids(&state, &token).await? {
+        None => {
+            state
+                .mongodb
+                .books
+                .fetch_page(skip, PAGE_SIZE, sort)
+                .await?
+        }
+        Some(ids) => {
+            state
+                .mongodb
+                .books
+                .fetch_page_by_ids(&ids, skip, PAGE_SIZE, sort)
+                .await?
+        }
+    };
 
-    if page > 1 {
-        let _ = writeln!(
-            out,
-            r#"<link rel="previous" href="{base}/all?page={}" type="{ACQ_TYPE}"/>"#,
-            page - 1
-        );
+    Ok(BookFeed {
+        id: "urn:ebbooks:all",
+        title: "Books",
+        token: &token,
+        path: &format!("/opds/{token}/all"),
+        uri: &uri,
+        page,
+        sort,
+        books: &books,
+        total,
     }
-    if skip + (books.len() as u64) < total as u64 {
-        let _ = writeln!(
-            out,
-            r#"<link rel="next" href="{base}/all?page={}" type="{ACQ_TYPE}"/>"#,
-            page + 1
-        );
-    }
-
-    for book in &books {
-        write_entry(&mut out, book, &base);
-    }
-    out.push_str("</feed>");
-    Ok(([(header::CONTENT_TYPE, ACQ_TYPE)], out).into_response())
+    .render())
 }
 
 fn mime_for(book: &Book) -> &'static str {
@@ -211,11 +255,20 @@ fn write_entry(out: &mut String, book: &Book, base: &str) {
 /// GET /opds/{token}/download/{book_id}
 async fn download(
     State(state): State<AppState>,
-    Path((_token, book_id)): Path<(String, String)>,
+    Path((token, book_id)): Path<(String, String)>,
     method: Method,
     headers: HeaderMap,
 ) -> Result<Response, AppError> {
     let oid = ObjectId::parse_str(&book_id).map_err(|_| AppError::InvalidObjectId)?;
+
+    // A valid device token does not grant access to every book.
+    // The legacy key is exempt because it has library-wide access.
+    if let Some(book_ids) = subscribed_book_ids(&state, &token).await? {
+        if !book_ids.contains(&oid) {
+            return Err(AppError::NotFound("Book not found".into()));
+        }
+    }
+
     let book = state
         .mongodb
         .books
@@ -230,11 +283,17 @@ async fn download(
         .ok_or_else(|| AppError::NotFound("Invalid book filename".into()))?
         .to_string();
 
-    // ServeFile streams from disk and handles Range / conditional requests
+    debug!(
+        id=?book.id,
+        title=book.title, "OPDS Download request received for book"
+    );
+
+    // ServeFile streams from disk and handles Range and conditional requests.
     let mut request = Request::builder()
         .method(method)
         .uri("/")
         .body(Body::empty())?;
+
     *request.headers_mut() = headers;
 
     let mut response = ServeFile::new(&book.path)
@@ -242,14 +301,15 @@ async fn download(
         .await
         .into_response();
 
-    if let Ok(v) = HeaderValue::from_str(&format!(
+    if let Ok(value) = HeaderValue::from_str(&format!(
         r#"attachment; filename="{}""#,
         filename.replace('"', "")
     )) {
         response
             .headers_mut()
-            .insert(header::CONTENT_DISPOSITION, v);
+            .insert(header::CONTENT_DISPOSITION, value);
     }
+
     Ok(response)
 }
 

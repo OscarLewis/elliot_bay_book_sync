@@ -1,10 +1,16 @@
-use crate::{error::AppError, library::book::Book, metadata::editing::BookMetadataUpdate};
+use std::path::Path;
+
+use crate::{
+    error::AppError,
+    library::{SortBy, authors::AuthorBooks, book::Book, series::SeriesBooks},
+    metadata::editing::BookMetadataUpdate,
+};
 use chrono::{DateTime, Utc};
 use futures_util::stream::TryStreamExt;
 use mongodb::{
     Collection, Database, IndexModel,
     bson::{self, Document, doc, oid::ObjectId},
-    options::IndexOptions,
+    options::{Collation, CollationStrength, IndexOptions},
 };
 
 #[derive(Clone)]
@@ -47,6 +53,17 @@ impl BookRepository {
         Ok(self.collection.find_one(doc! { "name": name }).await?)
     }
 
+    pub async fn find_by_author_name(&self, author_name: &str) -> Result<Vec<Book>, AppError> {
+        let books = self
+            .collection
+            .find(doc! { "author": author_name })
+            .await?
+            .try_collect()
+            .await?;
+
+        Ok(books)
+    }
+
     pub async fn find_by_path(&self, path: &str) -> Result<Option<(ObjectId, Book)>, AppError> {
         let Some(book) = self.collection.find_one(doc! { "path": path }).await? else {
             return Ok(None);
@@ -57,17 +74,106 @@ impl BookRepository {
         Ok(Some((id, book)))
     }
 
-    pub async fn fetch_page(&self, skip: u64, limit: i64) -> Result<(Vec<Book>, u64), AppError> {
-        let total = self.collection.count_documents(doc! {}).await?;
+    pub async fn fetch_page(
+        &self,
+        skip: u64,
+        limit: i64,
+        sort: SortBy,
+    ) -> Result<(Vec<Book>, u64), AppError> {
+        self.fetch_sorted(doc! {}, skip, limit, sort).await
+    }
 
+    /// Returns the `n` most recently added books, newest `first_seen` first.
+    ///
+    /// Books without a `first_seen` sort last (Mongo treats missing as lowest).
+    pub async fn fetch_recent(&self, n: i64) -> Result<Vec<Book>, AppError> {
         let books: Vec<Book> = self
             .collection
             .find(doc! {})
-            // Sort must be deterministic or pages can overlap/skip items.
-            // `_id` as a tiebreaker guarantees that.
-            .sort(doc! { "name": 1, "_id": 1 })
-            .skip(skip)
-            .limit(limit)
+            .sort(doc! { "first_seen": -1, "_id": -1 })
+            .limit(n)
+            .await?
+            .try_collect()
+            .await?;
+
+        Ok(books)
+    }
+
+    pub async fn fetch_page_by_ids(
+        &self,
+        ids: &[ObjectId],
+        skip: u64,
+        limit: i64,
+        sort: SortBy,
+    ) -> Result<(Vec<Book>, u64), AppError> {
+        let filter = doc! { "_id": { "$in": ids.to_vec() } };
+        self.fetch_sorted(filter, skip, limit, sort).await
+    }
+
+    async fn fetch_sorted(
+        &self,
+        filter: Document,
+        skip: u64,
+        limit: i64,
+        sort: SortBy,
+    ) -> Result<(Vec<Book>, u64), AppError> {
+        let total = self.collection.count_documents(filter.clone()).await?;
+
+        // `_id` is the final tiebreaker so pages can't overlap or skip items.
+        let order = match sort {
+            SortBy::Title => doc! { "sort_title": 1, "_id": 1 },
+            SortBy::Series => doc! {
+                "no_series": 1, "series_name": 1, "series_position": 1,
+                "sort_title": 1, "_id": 1,
+            },
+            SortBy::Author => doc! {
+                "no_author": 1, "author_last": 1, "author": 1,
+                "series_name": 1, "series_position": 1,
+                "sort_title": 1, "_id": 1,
+            },
+        };
+
+        // The author's words, minus blanks and suffixes like "Jr." or "III".
+        let name_words = doc! { "$filter": {
+            "input": { "$split": [{ "$ifNull": ["$author", ""] }, " "] },
+            "as": "word",
+            "cond": { "$not": [{ "$in": [
+                { "$toLower": "$$word" },
+                ["", "jr", "jr.", "sr", "sr.", "ii", "iii", "iv", "phd", "ph.d."],
+            ]}]},
+        }};
+
+        let pipeline = vec![
+            doc! { "$match": filter },
+            doc! { "$addFields": {
+                // Fall back to `name` for books without a title.
+                "sort_title": { "$ifNull": ["$title", "$name"] },
+                // Last remaining word, without a trailing comma ("King, Jr.").
+                "author_last": { "$trim": {
+                    "input": { "$arrayElemAt": [name_words, -1] },
+                    "chars": ",",
+                }},
+                // These push books missing a series or author to the end.
+                "no_series": { "$eq": [{ "$ifNull": ["$series_name", null] }, null] },
+                "no_author": { "$eq": [{ "$ifNull": ["$author", null] }, null] },
+            }},
+            doc! { "$sort": order },
+            doc! { "$skip": skip as i64 },
+            doc! { "$limit": limit },
+            doc! { "$unset": ["sort_title", "author_last", "no_series", "no_author"] },
+        ];
+
+        let collation = Collation::builder()
+            .locale("en")
+            .strength(CollationStrength::Secondary) // case-insensitive
+            .numeric_ordering(true) // "Book 2" before "Book 10"
+            .build();
+
+        let books: Vec<Book> = self
+            .collection
+            .aggregate(pipeline)
+            .collation(collation)
+            .with_type::<Book>()
             .await?
             .try_collect()
             .await?;
@@ -78,6 +184,29 @@ impl BookRepository {
     pub async fn fetch_all(&self) -> Result<Vec<Book>, AppError> {
         let mut cursor = self.collection.find(doc! {}).await?;
         let mut books = Vec::new();
+
+        while let Some(book) = cursor.try_next().await? {
+            books.push(book);
+        }
+
+        Ok(books)
+    }
+
+    pub async fn fetch_by_ids(&self, ids: &[ObjectId]) -> Result<Vec<Book>, AppError> {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        let mut cursor = self
+            .collection
+            .find(doc! {
+                "_id": {
+                    "$in": ids.to_vec()
+                }
+            })
+            .await?;
+
+        let mut books = Vec::with_capacity(ids.len());
 
         while let Some(book) = cursor.try_next().await? {
             books.push(book);
@@ -328,6 +457,113 @@ impl BookRepository {
             .await?;
 
         Ok(result.matched_count == 1)
+    }
+
+    pub async fn set_converted_file(
+        &self,
+        id: ObjectId,
+        path: &Path,
+        size_kb: u64,
+        file_modified_at: DateTime<Utc>,
+    ) -> Result<bool, AppError> {
+        let result = self
+        .collection
+        .update_one(
+            doc! { "_id": id },
+            doc! { "$set": {
+                "path": bson::to_bson(path)?,
+                "disk_format": "kepub",
+                "size_kb": size_kb as i64,
+                "file_modified_at": bson::DateTime::from_millis(file_modified_at.timestamp_millis()),
+                "modified_at": bson::DateTime::now(),
+            }},
+        )
+        .await?;
+
+        Ok(result.matched_count == 1)
+    }
+
+    /// Returns every author, sorted by name, with their books.
+    /// Books without an author are skipped.
+    pub async fn fetch_authors(&self) -> Result<Vec<AuthorBooks>, AppError> {
+        let pipeline = vec![
+            doc! { "$match": { "author": { "$nin": [null, ""] } } },
+            // Sorting before grouping orders each author's `books`.
+            doc! { "$sort": { "series_name": 1, "series_position": 1, "title": 1, "_id": 1 } },
+            doc! { "$group": {
+                "_id": "$author",
+                // `$max` skips books where the id is missing or null.
+                "hardcover_author_id": { "$max": "$hardcover_author_id" },
+                "openlibrary_author_id": { "$max": "$openlibrary_author_id" },
+                "books": { "$push": "$$ROOT" },
+            }},
+            doc! { "$sort": { "_id": 1 } },
+        ];
+
+        let collation = Collation::builder()
+            .locale("en")
+            .strength(CollationStrength::Secondary)
+            .numeric_ordering(true)
+            .build();
+
+        let authors = self
+            .collection
+            .aggregate(pipeline)
+            .collation(collation)
+            .with_type::<AuthorBooks>()
+            .await?
+            .try_collect()
+            .await?;
+
+        Ok(authors)
+    }
+
+    /// Returns every (series name, author) pair with the ids of its books,
+    /// ordered by position. Books without a series name are skipped.
+    pub async fn fetch_series(&self) -> Result<Vec<SeriesBooks>, AppError> {
+        let pipeline = vec![
+            doc! { "$match": { "series_name": { "$nin": [null, ""] } } },
+            // Sorting before grouping orders each series' `book_ids`.
+            doc! { "$sort": { "series_position": 1, "title": 1, "_id": 1 } },
+            // Books with a Hardcover series id group by it alone; others by (name, author).
+            doc! { "$addFields": {
+                "group_key": { "$ifNull": [
+                    "$hardcover_series_id",
+                    { "name": "$series_name", "author": { "$ifNull": ["$author", null] } },
+                ]},
+            }},
+            doc! { "$group": {
+                "_id": "$group_key",
+                "name": { "$first": "$series_name" },
+                "author": { "$first": "$author" },
+                "hardcover_series_id": { "$first": "$hardcover_series_id" },
+                "book_ids": { "$push": "$_id" },
+                "books_count": { "$sum": 1 },
+                "primary_books_count": { "$sum": { "$cond": [
+                    { "$isNumber": "$series_position" },
+                    { "$cond": [{ "$eq": [{ "$mod": ["$series_position", 1] }, 0] }, 1, 0] },
+                    0,
+                ]}},
+            }},
+            doc! { "$sort": { "name": 1, "author": 1 } },
+        ];
+
+        let collation = Collation::builder()
+            .locale("en")
+            .strength(CollationStrength::Secondary)
+            .numeric_ordering(true)
+            .build();
+
+        let series = self
+            .collection
+            .aggregate(pipeline)
+            .collation(collation)
+            .with_type::<SeriesBooks>()
+            .await?
+            .try_collect()
+            .await?;
+
+        Ok(series)
     }
 }
 

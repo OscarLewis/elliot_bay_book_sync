@@ -1,0 +1,19 @@
+query AuthorsByIds($ids: [Int!]!) {
+  authors(where: { id: { _in: $ids } }) {
+    id
+    slug
+    name
+    bio
+    born_date
+    death_date
+    name_personal
+    books_count
+    image {
+      id
+      url
+      width
+      height
+    }
+    location
+  }
+}

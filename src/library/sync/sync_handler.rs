@@ -17,10 +17,29 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use chrono::{DateTime, TimeZone, Utc};
+use mongodb::bson::oid::ObjectId;
 use std::collections::{HashMap, HashSet};
+use std::{path::Path, time::UNIX_EPOCH};
 use tracing::{debug, error, info};
 
 pub const SYNC_ITEM_LIMIT: usize = 100;
+
+pub fn build_cover_image_id(book_id: &str, cover_path: Option<&Path>) -> String {
+    cover_path
+        .and_then(|p| std::fs::metadata(p).ok())
+        .filter(|m| m.is_file())
+        .and_then(|m| m.modified().ok())
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| format!("{book_id}-{}", d.as_secs()))
+        .unwrap_or_else(|| book_id.to_string())
+}
+
+pub fn normalize_cover_image_id(image_id: &str) -> &str {
+    match image_id.split_once('-') {
+        Some((base, _version)) if ObjectId::parse_str(base).is_ok() => base,
+        _ => image_id,
+    }
+}
 
 pub async fn library_sync_handler(
     uri: uri::Uri,
@@ -40,12 +59,31 @@ pub async fn library_sync_handler(
     let url_format = get_download_url_format_for_book(&state.config.base_url, &token);
     debug!(url_format, "Download link format");
 
-    // Fetch all synced book records and library books
+    // TODO Synced books should be intertwined with subscribed books for a device with device_type = 'kobo'
+    // Users should have the ability to delete syncs from the sync history for a given book to resync that book (or stop it from re-syncing maybe, need to better document interaction)
     let synced_books = state.mongodb.syncs.fetch_all().await?;
-    let books = state.mongodb.books.fetch_all().await?;
+
+    let books = if token == state.config.ebbooks_auth_key {
+        // Legacy authentication: retain access to the entire library.
+        state.mongodb.books.fetch_all().await?
+    } else {
+        // Device authentication: only fetch books subscribed to this device.
+        let device = state
+            .mongodb
+            .devices
+            .find_by_sync_key(&token)
+            .await?
+            .ok_or_else(|| AppError::NotFound("Device not found".into()))?;
+
+        state
+            .mongodb
+            .books
+            .fetch_by_ids(&device.subscribed_books)
+            .await?
+    };
 
     /*
-    TODO: Update to how we handle updated entitlements to allow for metadata refresh post intitial sync
+    Update to how we handle updated entitlements to allow for metadata refresh post intitial sync
     UNSYNCED
         ↓
     NewEntitlement
@@ -181,6 +219,7 @@ pub async fn library_sync_handler(
             synced_at: Utc::now(),
             last_synced_at: Utc::now(),
             entitlement_hash: Some(hash),
+            device_sync_key: Some(token.clone()),
         };
 
         state.mongodb.syncs.insert(&mut synced).await?;
@@ -216,6 +255,7 @@ pub async fn library_sync_handler(
             synced_at: Utc::now(),
             last_synced_at: Utc::now(),
             entitlement_hash: Some(hash),
+            device_sync_key: Some(token.clone()),
         };
 
         if unchanged {

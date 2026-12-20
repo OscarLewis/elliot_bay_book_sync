@@ -1,0 +1,25 @@
+query BookWithEditionsByPK($id: Int!) {
+  books_by_pk(id: $id) {
+    id
+    slug
+    title
+    default_ebook_edition {
+      id
+    }
+    default_cover_edition {
+      id
+    }
+    editions_count
+    editions {
+      isbn_13
+      isbn_10
+      id
+      image {
+        id
+        url
+        width
+        height
+      }
+    }
+  }
+}

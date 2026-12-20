@@ -1,15 +1,46 @@
 use crate::{
     api::{
+        book_info::{
+            book_info_handler, hc_book_editions_info_handler,
+            openlibrary_book_editions_info_handler, recent_books_info_handler,
+        },
         images::image_handler_with_quality,
         init_resources::{Resources, patch_kobo_resources},
         middleware::sync_auth_middleware,
     },
     config::AppConfig,
     database::MongoDatabase,
+    device::{
+        get_devices, get_subscriptions_for_device_handler, register_device_handler,
+        set_subscribed_to_all_books_handler, subscribe_book_handler,
+        subscribe_to_all_books_handler, unsubscribe_book_handler,
+    },
     error::AppError,
-    library::book::Book,
+    library::{
+        authors::{
+            author_by_id_handler, authors_info_handler, scan_authors_handler,
+            update_all_authors_metadata_handler, update_author_metadata_handler,
+        },
+        book::Book,
+        kepubify::kepubify_handler,
+        library_list_handler, library_ui_download_handler,
+        polish::ebook_polish_replace_all_covers_handler,
+        series::{
+            all_series_info_handler, scan_series_handler, series_info_by_id_handler,
+            update_all_series_metadata_handler, update_series_metadata_handler,
+        },
+        shelves::{
+            shelf_add_books_handler, shelf_books_handler, shelf_create_handler,
+            shelf_delete_handler, shelf_edit_metadata_handler, shelf_info_handler,
+            shelf_remove_books_handler, shelves_info_handler,
+        },
+    },
     metadata::{
-        editing::editing_routes, search_metadata_handler::search_hc_for_book_handler,
+        editing::editing_routes,
+        openlibrary,
+        search_metadata_handler::{
+            search_hc_for_book_handler, search_openlibrary_for_book_handler,
+        },
         update_meta::update_metadata,
     },
     scan::scanner::{ScanResponse, run_library_scan},
@@ -22,25 +53,32 @@ use axum::{
     http::{self, HeaderMap},
     middleware,
     response::Html,
-    routing::{get, post},
+    routing::{delete, get, post, put},
 };
 use dotenvy::dotenv;
 use mongodb::bson::{doc, oid::ObjectId};
 use reqwest::StatusCode;
 use serde::{Deserialize, Serialize};
-use std::{env, net::SocketAddr, sync::Arc, time::Duration};
+use std::{
+    env,
+    net::SocketAddr,
+    path::{Path, PathBuf},
+    sync::Arc,
+    time::Duration,
+};
 use tokio::sync::Mutex;
 use tower_governor::{
     GovernorLayer, governor::GovernorConfigBuilder, key_extractor::SmartIpKeyExtractor,
 };
 use tower_http::services::ServeDir;
-use tracing::{debug, error, info};
+use tracing::{debug, error, info, warn};
 use tracing_subscriber::{EnvFilter, layer::SubscriberExt, util::SubscriberInitExt};
 
 pub mod api;
 pub mod auth;
 pub(crate) mod config;
 pub(crate) mod database;
+pub mod device;
 pub(crate) mod directories;
 pub mod error;
 pub mod library;
@@ -59,8 +97,11 @@ pub struct AppState {
     /// Shared application configuration settings.
     pub config: Arc<AppConfig>,
     pub req_client: reqwest::Client,
+    pub openlibrary_client: openlibrary::OpenLibrary,
     pub mongodb: Arc<MongoDatabase>,
     pub hardcover_api_token: Option<String>,
+    pub kepubify_path: Option<Arc<Path>>,
+    pub ebook_polish_path: Option<Arc<Path>>,
     pub kobo_resources: Arc<Mutex<Resources>>,
     pub patched_resources: Arc<Mutex<Resources>>,
     pub admin_key: Arc<str>,
@@ -72,6 +113,8 @@ impl AppState {
         config: impl Into<Arc<AppConfig>>,
         mongodb: MongoDatabase,
         hardcover_api_token: Option<String>,
+        kepubify_path: Option<PathBuf>,
+        ebook_polish_path: Option<PathBuf>,
         admin_key: impl Into<Arc<str>>,
     ) -> Self {
         let config: Arc<AppConfig> = config.into();
@@ -89,14 +132,20 @@ impl AppState {
             config.proxy_kobo_store,
         );
 
+        let open_library = openlibrary::OpenLibrary::new("ebbooks/0.1 (you@example.com)")
+            .expect("failed to build Open Library client");
+
         AppState {
             mongodb: Arc::new(mongodb),
             config,
             req_client: client,
+            openlibrary_client: open_library,
             hardcover_api_token,
             kobo_resources: Arc::new(Mutex::new(kobo_resources)),
             patched_resources: Arc::new(Mutex::new(patched_resources)),
             admin_key: admin_key.into(),
+            kepubify_path: kepubify_path.map(Arc::from),
+            ebook_polish_path: ebook_polish_path.map(Arc::from),
         }
     }
 }
@@ -116,6 +165,8 @@ async fn index_handler() -> Result<Html<String>, AppError> {
 struct HealthCheckResponse {
     status: String,
     external_url: String,
+    kepubify_available: bool,
+    ebook_polish_available: bool,
 }
 
 #[axum::debug_handler]
@@ -125,6 +176,8 @@ async fn health_check_handler(
     Ok(Json(HealthCheckResponse {
         status: "ok".to_string(),
         external_url: state.config.base_url.clone(),
+        kepubify_available: state.kepubify_path.is_some(),
+        ebook_polish_available: state.ebook_polish_path.is_some(),
     }))
 }
 
@@ -135,7 +188,7 @@ pub fn app(state: AppState) -> Router {
     let gov = Arc::new(
         GovernorConfigBuilder::default()
             .per_second(5) // refill: 1 request every 5s per IP
-            .burst_size(40) // allow a short burst of 40 requests per IP
+            .burst_size(200) // allow a short burst of 200 requests per IP
             .key_extractor(SmartIpKeyExtractor)
             .finish()
             .expect("valid governor config"),
@@ -152,15 +205,96 @@ pub fn app(state: AppState) -> Router {
 
     let admin = Router::new()
         .route("/scan", post(scan_handler))
+        .route("/scan/authors", post(scan_authors_handler))
+        .route("/scan/series", post(scan_series_handler))
         .route("/library/info", get(library_info_handler))
+        .route("/library/info/recent", get(recent_books_info_handler))
         .route("/library/list", get(library_list_handler))
         .route("/metadata/refresh", post(refresh_metadata_handler))
         .route("/health", get(health_check_handler))
+        .route("/authors/info", get(authors_info_handler))
+        .route("/authors/{author_id}/info", get(author_by_id_handler))
+        .route("/series/info", get(all_series_info_handler))
+        .route("/series/{series_id}/info", get(series_info_by_id_handler))
+        .route("/shelves/info", get(shelves_info_handler))
+        .route("/shelves/{shelf_id}/info", get(shelf_info_handler))
+        .route("/shelves/create", post(shelf_create_handler))
+        .route("/shelves/{shelf_id}", delete(shelf_delete_handler))
+        .route("/shelves/{shelf_id}/books", get(shelf_books_handler))
+        .route(
+            "/shelves/{shelf_id}/edit",
+            post(shelf_edit_metadata_handler),
+        )
+        .route(
+            "/shelves/{shelf_id}/books/add",
+            post(shelf_add_books_handler),
+        )
+        .route(
+            "/shelves/{shelf_id}/books/remove",
+            post(shelf_remove_books_handler),
+        )
         .route(
             "/metadata/refresh/{book_doc_id}",
             post(refresh_single_book_metadata_handler),
         )
+        .route(
+            "/metadata/refresh/authors/{author_id}",
+            post(update_author_metadata_handler),
+        )
+        // update_series_metadata_handler
+        .route(
+            "/metadata/refresh/series/{series_id}",
+            post(update_series_metadata_handler),
+        )
+        .route(
+            "/metadata/refresh/series",
+            post(update_all_series_metadata_handler),
+        )
+        .route(
+            "/metadata/refresh/authors",
+            post(update_all_authors_metadata_handler),
+        )
+        .route(
+            "/metadata/covers/enforce",
+            post(ebook_polish_replace_all_covers_handler),
+        )
+        .route("/books/{book_id}", get(book_info_handler))
+        .route(
+            "/books/{book_id}/download",
+            get(library_ui_download_handler),
+        )
+        .route(
+            "/books/{book_id}/editions/openlibrary",
+            get(openlibrary_book_editions_info_handler),
+        )
+        .route(
+            "/books/{book_id}/editions",
+            get(hc_book_editions_info_handler),
+        )
+        .route("/books/{id}/kepubify", post(kepubify_handler))
         .route("/metadata/search", post(search_hc_for_book_handler))
+        .route(
+            "/metadata/search/openlibrary",
+            post(search_openlibrary_for_book_handler),
+        )
+        .route("/device/register", post(register_device_handler))
+        .route(
+            "/device/{id}/subscriptions",
+            get(get_subscriptions_for_device_handler),
+        )
+        .route(
+            "/device/{id}/subscriptions/manage",
+            post(subscribe_book_handler).delete(unsubscribe_book_handler),
+        )
+        .route(
+            "/device/{id}/subscriptions/all",
+            post(subscribe_to_all_books_handler),
+        )
+        .route(
+            "/device/{id}/subscribe-all-flag",
+            put(set_subscribed_to_all_books_handler),
+        )
+        .route("/devices", get(get_devices))
         // TODO add a robust metadata editing solution here, so that we can eventually add a UI to fix mis-matched metadata.
         // PATCH /books/{id}/metadata
         // POST  /books/{id}/reconcile
@@ -267,8 +401,38 @@ async fn main() -> Result<(), AppError> {
     debug!("Compiling scss styles");
     compile_scss()?;
 
+    // TODO: Add kepubify support (ingest new books from epub to kepub - add option to kepubify books in admin settings of UI)
+    let kepubify_path: Option<PathBuf> = match which::which("kepubify") {
+        Ok(path) => {
+            debug!(path = %path.display(), "kepubify binary found on system");
+            Some(path)
+        }
+        Err(e) => {
+            warn!(error = %e, "No kepubify binary found on system");
+            None
+        }
+    };
+
+    let ebook_polish_path: Option<PathBuf> = match which::which("ebook-polish") {
+        Ok(path) => {
+            debug!(path = %path.display(), "ebook-polish binary found on system");
+            Some(path)
+        }
+        Err(e) => {
+            warn!(error = %e, "No ebook-polish binary found on system");
+            None
+        }
+    };
+
     // Construct App state
-    let state = AppState::new(config, mongodb, hardcover_api_token, admin_key);
+    let state = AppState::new(
+        config,
+        mongodb,
+        hardcover_api_token,
+        kepubify_path,
+        ebook_polish_path,
+        admin_key,
+    );
 
     // Bind state to app
     let app = app(state.clone());
@@ -282,15 +446,7 @@ async fn main() -> Result<(), AppError> {
     );
 
     // TODO Move a initial scan into helper function
-
-    // if !books_needing_metadata.is_empty() {
-    //     let metadata_state = state.clone();
-    //     tokio::spawn(async move {
-    //         if let Err(err) = update_metadata(metadata_state, books_needing_metadata).await {
-    //             error!(?err, "Metadata update failed");
-    //         }
-    //     });
-    // }
+    // TODO Cleanup image directory on start-up
 
     // Bind server to local port 3000
     let listener = tokio::net::TcpListener::bind(state.config.bind_addr)
@@ -348,6 +504,7 @@ pub async fn scan_handler(State(state): State<AppState>) -> Result<Json<ScanResp
 
     // Spawn long-running library scanning task asynchronously so handler returns immediately
     tokio::spawn(run_library_scan(
+        state.clone(),
         state.mongodb.clone(),
         scan_id.clone(),
         state.config.library_path.clone(),
@@ -402,6 +559,7 @@ pub async fn refresh_metadata_handler(
     Ok(StatusCode::NO_CONTENT)
 }
 
+// GET /metadata/refresh/{book_doc_id}
 pub async fn refresh_single_book_metadata_handler(
     axum::extract::Path(book_doc_id): axum::extract::Path<String>,
     State(state): State<AppState>,
@@ -426,98 +584,12 @@ pub async fn refresh_single_book_metadata_handler(
     Ok(StatusCode::NO_CONTENT)
 }
 
-#[derive(Debug, Deserialize)]
-pub struct PaginationParams {
-    #[serde(default = "default_page")]
-    pub page: u64,
-    #[serde(default = "default_per_page")]
-    pub per_page: u64,
-}
-
-fn default_page() -> u64 {
-    1
-}
-fn default_per_page() -> u64 {
-    DEFAULT_PER_PAGE
-}
-
-impl PaginationParams {
-    /// Clamp user input to sane values.
-    pub fn normalized(&self) -> (u64, u64) {
-        let page = self.page.max(1);
-        let per_page = self.per_page.clamp(1, MAX_PER_PAGE);
-        (page, per_page)
-    }
-
-    pub fn skip(&self) -> u64 {
-        let (page, per_page) = self.normalized();
-        (page - 1) * per_page
-    }
-}
-
-#[derive(Debug, Serialize)]
-pub struct ListResponse<T> {
-    pub data: Vec<T>,
-    pub has_more: bool,
-    /// URI of the next page, if there is one.
-    pub next_page: Option<String>,
-    pub page: u64,
-    pub per_page: u64,
-    pub total_items: u64,
-    pub total_pages: u64,
-}
-
-impl<T> ListResponse<T> {
-    pub fn new(
-        data: Vec<T>,
-        total_items: u64,
-        params: &PaginationParams,
-        base_path: &str, // e.g. "/library/list"
-    ) -> Self {
-        let (page, per_page) = params.normalized();
-        let total_pages = total_items.div_ceil(per_page);
-        let has_more = page < total_pages;
-        let next_page =
-            has_more.then(|| format!("{base_path}?page={}&per_page={per_page}", page + 1));
-
-        Self {
-            data,
-            has_more,
-            next_page,
-            page,
-            per_page,
-            total_items,
-            total_pages,
-        }
-    }
-}
-
-/// GET `/library/list?page=1&per_page=50`
-pub async fn library_list_handler(
-    State(state): State<AppState>,
-    Query(params): Query<PaginationParams>,
-) -> Result<Json<ListResponse<Book>>, AppError> {
-    let (_, per_page) = params.normalized();
-
-    let (books, total) = state
-        .mongodb
-        .books
-        .fetch_page(params.skip(), per_page as i64)
-        .await?;
-
-    Ok(Json(ListResponse::new(
-        books,
-        total,
-        &params,
-        "/library/list",
-    )))
-}
-
 #[cfg(test)]
 pub mod test_helpers {
     use crate::api::init_resources::{Resources, patch_kobo_resources};
     use crate::database::MongoDatabase;
     use crate::error::AppError;
+    use crate::metadata::openlibrary;
     // adjust to actual module path
     use crate::{AppState, app, config::AppConfig};
     use axum::body::Body;
@@ -529,10 +601,11 @@ pub mod test_helpers {
     use std::env;
     use std::fs::File;
     use std::io::Write;
-    use std::path::Path;
+    use std::path::{Path, PathBuf};
     use std::sync::Arc;
     use test_context::AsyncTestContext;
     use tokio::sync::Mutex;
+    use tracing::{debug, warn};
     use zip::write::SimpleFileOptions;
     use zip::{CompressionMethod, ZipWriter};
     pub const TEST_ADMIN_KEY: &str = "test-admin-key";
@@ -575,14 +648,42 @@ pub mod test_helpers {
                 config.proxy_kobo_store,
             );
 
+            let kepubify_path: Option<PathBuf> = match which::which("kepubify") {
+                Ok(path) => {
+                    debug!(path = %path.display(), "kepubify binary found on system");
+                    Some(path)
+                }
+                Err(e) => {
+                    warn!(error = %e, "No kepubify binary found on system");
+                    None
+                }
+            };
+
+            let ebook_polish_path: Option<PathBuf> = match which::which("ebook-polish") {
+                Ok(path) => {
+                    debug!(path = %path.display(), "ebook-polish binary found on system");
+                    Some(path)
+                }
+                Err(e) => {
+                    warn!(error = %e, "No ebook-polish binary found on system");
+                    None
+                }
+            };
+
+            let open_library = openlibrary::OpenLibrary::new("ebbooks/0.1 (you@example.com)")
+                .expect("failed to build Open Library client");
+
             let state = AppState {
                 config: Arc::new(config),
                 req_client: reqwest::Client::new(),
+                openlibrary_client: open_library,
                 mongodb: Arc::new(mongodb.clone()),
                 hardcover_api_token: None,
                 kobo_resources: Arc::new(Mutex::new(kobo_resources)),
                 patched_resources: Arc::new(Mutex::new(patched_resources)),
                 admin_key: Arc::from(TEST_ADMIN_KEY),
+                kepubify_path: kepubify_path.map(Arc::from),
+                ebook_polish_path: ebook_polish_path.map(Arc::from),
             };
 
             Self { state, mongodb }

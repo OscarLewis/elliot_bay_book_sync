@@ -3,8 +3,17 @@ use axum::response::{IntoResponse, Response};
 use reqwest::header::InvalidHeaderValue;
 use thiserror::Error;
 
+use crate::library::kepubify::KepubifyError;
+use crate::library::polish::PolishCoverError;
+
 #[derive(Error, Debug)]
 pub enum AppError {
+    #[error("an author with that name already exists")]
+    DuplicateAuthor,
+
+    #[error("a shelf with that name already exists")]
+    DuplicateShelf,
+
     #[error("JSON serialization error: {0}")]
     Json(#[from] serde_json::Error),
 
@@ -84,6 +93,15 @@ pub enum AppError {
 
     #[error("Template render error: {0}")]
     Askama(#[from] askama::Error),
+
+    #[error(transparent)]
+    Kepubify(#[from] KepubifyError),
+
+    #[error(transparent)]
+    EbookPolishCover(#[from] PolishCoverError),
+
+    #[error("invalid id: {0} does not fit in an i64")]
+    InvalidId(u64),
 }
 
 impl IntoResponse for AppError {
@@ -98,7 +116,9 @@ impl IntoResponse for AppError {
             | AppError::CssWrite { .. }
             | AppError::Askama(_)
             | AppError::Reqwest(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            AppError::DuplicateAuthor => StatusCode::CONFLICT,
             AppError::Json(_) => StatusCode::BAD_REQUEST,
+            AppError::InvalidId(_) => StatusCode::BAD_REQUEST,
             AppError::Uuid(_) => StatusCode::BAD_REQUEST,
             AppError::Io(_) => StatusCode::INTERNAL_SERVER_ERROR,
             AppError::InvalidPath(_) => StatusCode::BAD_REQUEST,
@@ -113,6 +133,28 @@ impl IntoResponse for AppError {
             AppError::Base64Decode(_) => StatusCode::BAD_REQUEST,
             AppError::Http(_) => StatusCode::BAD_REQUEST,
             AppError::InvalidHeaderValue(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            AppError::DuplicateAuthor | AppError::DuplicateShelf => StatusCode::CONFLICT,
+            AppError::Kepubify(ref err) => match err {
+                KepubifyError::Unavailable => StatusCode::SERVICE_UNAVAILABLE,
+                KepubifyError::NotFound => StatusCode::NOT_FOUND,
+                KepubifyError::NotEpub => StatusCode::BAD_REQUEST,
+                KepubifyError::TargetExists(_) => StatusCode::CONFLICT,
+                KepubifyError::Conversion(_)
+                | KepubifyError::Io(_)
+                | KepubifyError::Task(_)
+                | KepubifyError::Database(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            },
+            AppError::EbookPolishCover(ref err) => match err {
+                PolishCoverError::Unavailable => StatusCode::SERVICE_UNAVAILABLE,
+                PolishCoverError::NotFound => StatusCode::NOT_FOUND,
+                PolishCoverError::NoCover => StatusCode::NOT_FOUND,
+                PolishCoverError::UnsupportedFormat => StatusCode::BAD_REQUEST,
+                PolishCoverError::Polish(_)
+                | PolishCoverError::Io(_)
+                | PolishCoverError::Task(_)
+                | PolishCoverError::Database(_)
+                | PolishCoverError::Image(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            },
         };
 
         (status, self.to_string()).into_response()

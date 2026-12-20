@@ -1,14 +1,18 @@
 use crate::{
     config::AppConfig,
-    library::book::{
-        Book, CurrentBookmarkDocument, ReadingStateDocument, StatisticsDocument, StatusInfoDocument,
+    library::{
+        book::{
+            Book, CurrentBookmarkDocument, ReadingStateDocument, StatisticsDocument,
+            StatusInfoDocument,
+        },
+        sync::sync_handler::build_cover_image_id,
     },
 };
 use chrono::{DateTime, SecondsFormat, Utc};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::fmt::Write;
 use std::{collections::HashMap, sync::Arc};
+use std::{fmt::Write, path::Path};
 use tracing::debug;
 use uuid::Uuid;
 
@@ -458,7 +462,10 @@ impl BookMetadata {
             contributors: Some(contributors),
             // contributor_roles,
             contributor_roles: Some(vec![]),
-            cover_image_id: book_id.to_string(),
+            cover_image_id: build_cover_image_id(
+                book_id,
+                book.image_path.as_deref().map(Path::new),
+            ),
             cross_revision_id: book_id.to_string(),
             current_display_price: Price {
                 currency_code: "USD".to_string(),

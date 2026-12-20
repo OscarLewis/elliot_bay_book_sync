@@ -1,5 +1,8 @@
 use crate::{
-    AppState, api::make_requests::make_request_to_kobo_store, error::AppError, library::book::Book,
+    AppState,
+    api::make_requests::make_request_to_kobo_store,
+    error::AppError,
+    library::{book::Book, sync::sync_handler::normalize_cover_image_id},
 };
 use axum::{
     extract,
@@ -94,6 +97,8 @@ async fn image_handler_inner(
         book_id = ?book_object_id,
         "Received Kobo image request"
     );
+
+    let book_object_id = normalize_cover_image_id(&book_object_id);
 
     // TODO Proxy images of unknown books to Kobo store
     let book_res = match ObjectId::parse_str(&book_object_id) {
@@ -266,7 +271,7 @@ mod tests {
 
         assert_eq!(image.width(), 300);
 
-        for image_path in image_paths {
+        for (_, image_path) in image_paths {
             std::fs::remove_file(image_path)?;
         }
 

@@ -1,0 +1,24 @@
+query SeriesByIds($ids: [Int!]!) {
+  series(where: { id: { _in: $ids } }) {
+    id
+    name
+    author {
+      id
+      name
+      slug
+    }
+    book_series {
+      book_id
+      book {
+        slug
+        id
+      }
+    }
+    books_count
+    slug
+    description
+    is_completed
+    primary_books_count
+    identifiers
+  }
+}

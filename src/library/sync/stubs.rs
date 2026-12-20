@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use axum::{
     Json, Router,
     body::Bytes,
@@ -9,27 +11,30 @@ use axum::{
 use serde_json::json;
 use tracing::info;
 
-use crate::{AppState, api::make_requests::redirect_or_proxy_request, error::AppError};
+use crate::{
+    AppState,
+    api::make_requests::{get_store_url_for_current_request, redirect_or_proxy_request},
+    error::AppError,
+};
 
 pub async fn dummy_proxy_handler(
     State(state): State<AppState>,
     OriginalUri(uri): OriginalUri,
     method: Method,
     headers: HeaderMap,
+    Path(params): Path<HashMap<String, String>>,
     body: Bytes,
 ) -> Result<Response, AppError> {
     info!(
         method = %method,
-        uri = %uri,
+        path = %uri.path().rsplit("/v1/").next().unwrap_or_default(),
         proxy_kobo_store = state.config.proxy_kobo_store,
         "Unimplemented Kobo request received"
     );
 
     if state.config.proxy_kobo_store {
-        let store_url = format!(
-            "https://store.kobobooks.com{}",
-            uri.path_and_query().map(|pq| pq.as_str()).unwrap_or("")
-        );
+        let token = params.get("token").cloned().unwrap_or_default();
+        let store_url = get_store_url_for_current_request(state.clone(), &uri, &token).await?;
 
         return Ok(redirect_or_proxy_request(
             &state.req_client,
@@ -44,7 +49,7 @@ pub async fn dummy_proxy_handler(
         .into_response());
     }
 
-    // Return empty 200 OK or basic JSON payload to keep Nickel happy when not proxying
+    // Return empty 200 OK to keep Nickel happy when not proxying
     Ok((StatusCode::OK, Json(json!({}))).into_response())
 }
 
