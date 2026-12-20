@@ -8,7 +8,7 @@ description = "A ebook library that syncs to multiple eReader devices across sev
 
 [dependencies]
 askama = { version = "0.16.1", features = ["serde_json"] }
-axum = { version = "0.8.9", features = ["macros", "multipart"] }
+axum = { version = "0.8.9", features = ["macros", "multipart", "tracing"] }
 axum-htmx = "0.8.1"
 axum-test = "21.1.0"
 base64 = "0.23.1"
