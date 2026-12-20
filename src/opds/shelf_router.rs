@@ -30,16 +30,8 @@ pub(super) async fn shelf_books(
     State(state): State<AppState>,
     Path((token, shelf_slug)): Path<(String, String)>,
     OriginalUri(uri): OriginalUri,
+    Query(params): Query<PageParams>,
 ) -> Result<Response, AppError> {
-    debug!(%uri, %shelf_slug, "OPDS shelf request");
-
-    let params = match Query::<PageParams>::try_from_uri(&uri) {
-        Ok(Query(params)) => params,
-        Err(err) => {
-            debug!(%err, "OPDS shelf query rejected");
-            return Ok((StatusCode::BAD_REQUEST, err.to_string()).into_response());
-        }
-    };
     let shelf = state
         .mongodb
         .shelves
@@ -50,6 +42,8 @@ pub(super) async fn shelf_books(
     let page = params.page();
     let sort = params.sort;
     let skip = skip_for(page);
+
+    debug!(page, ?sort, skip, shelf = %shelf.ebbooks_slug, "OPDS shelf request");
 
     let (books, total) = state
         .mongodb
