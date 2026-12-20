@@ -16,8 +16,9 @@ use axum::{
 };
 use chrono::Utc;
 use mongodb::bson::oid::ObjectId;
+use reqwest::StatusCode;
 use serde::Deserialize;
-use std::fmt::Write;
+use std::{collections::HashMap, fmt::Write};
 use tower::ServiceExt;
 use tower_http::services::ServeFile;
 use tracing::debug;
@@ -29,8 +30,16 @@ pub(super) async fn shelf_books(
     State(state): State<AppState>,
     Path((token, shelf_slug)): Path<(String, String)>,
     OriginalUri(uri): OriginalUri,
-    Query(params): Query<PageParams>,
 ) -> Result<Response, AppError> {
+    debug!(%uri, %shelf_slug, "OPDS shelf request");
+
+    let params = match Query::<PageParams>::try_from_uri(&uri) {
+        Ok(Query(params)) => params,
+        Err(err) => {
+            debug!(%err, "OPDS shelf query rejected");
+            return Ok((StatusCode::BAD_REQUEST, err.to_string()).into_response());
+        }
+    };
     let shelf = state
         .mongodb
         .shelves
