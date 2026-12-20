@@ -11,6 +11,9 @@ pub enum AppError {
     #[error("an author with that name already exists")]
     DuplicateAuthor,
 
+    #[error("a shelf with that name already exists")]
+    DuplicateShelf,
+
     #[error("JSON serialization error: {0}")]
     Json(#[from] serde_json::Error),
 
@@ -130,6 +133,7 @@ impl IntoResponse for AppError {
             AppError::Base64Decode(_) => StatusCode::BAD_REQUEST,
             AppError::Http(_) => StatusCode::BAD_REQUEST,
             AppError::InvalidHeaderValue(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            AppError::DuplicateAuthor | AppError::DuplicateShelf => StatusCode::CONFLICT,
             AppError::Kepubify(ref err) => match err {
                 KepubifyError::Unavailable => StatusCode::SERVICE_UNAVAILABLE,
                 KepubifyError::NotFound => StatusCode::NOT_FOUND,

@@ -1,14 +1,9 @@
+use crate::{AppState, error::AppError, library::shelves::Shelf};
 use axum::{Json, extract, http::StatusCode};
 use chrono::Utc;
 use mongodb::bson::oid::ObjectId;
-use serde::{Deserialize, Serialize};
-use tracing::debug;
-
-use crate::{
-    AppState,
-    error::AppError,
-    library::shelves::{self, Shelf},
-};
+use serde::Deserialize;
+use tracing::{debug, warn};
 
 fn slugify(title: &str) -> String {
     title
@@ -25,6 +20,7 @@ pub(crate) struct CreateShelfRequest {
     pub description: Option<String>,
     pub initial_book_set: Option<Vec<String>>,
 }
+
 pub(crate) async fn shelf_create_handler(
     extract::State(state): extract::State<AppState>,
     Json(request): Json<CreateShelfRequest>,
@@ -55,7 +51,20 @@ pub(crate) async fn shelf_create_handler(
         created_ts: now,
         modified_at: now,
     };
-    debug!(shelf_title = shelf.title, "Shelf created");
-    state.mongodb.shelves.insert(&mut shelf).await?;
-    Ok(StatusCode::CREATED)
+
+    match state.mongodb.shelves.insert(&mut shelf).await {
+        Ok(id) => {
+            debug!(shelf_title = shelf.title, %id, "Shelf created");
+            Ok(StatusCode::CREATED)
+        }
+        Err(AppError::DuplicateShelf) => {
+            warn!(
+                shelf_title = shelf.title,
+                slug = shelf.ebbooks_slug,
+                "Shelf not created: slug already exists"
+            );
+            Err(AppError::DuplicateShelf)
+        }
+        Err(e) => Err(e),
+    }
 }

@@ -30,8 +30,9 @@ use crate::{
             update_all_series_metadata_handler, update_series_metadata_handler,
         },
         shelves::{
-            shelf_add_books_handler, shelf_create_handler, shelf_delete_handler,
-            shelf_info_handler, shelf_remove_books_handler, shelves_info_handler,
+            shelf_add_books_handler, shelf_books_handler, shelf_create_handler,
+            shelf_delete_handler, shelf_edit_metadata_handler, shelf_info_handler,
+            shelf_remove_books_handler, shelves_info_handler,
         },
     },
     metadata::{
@@ -219,6 +220,11 @@ pub fn app(state: AppState) -> Router {
         .route("/shelves/{shelf_id}/info", get(shelf_info_handler))
         .route("/shelves/create", post(shelf_create_handler))
         .route("/shelves/{shelf_id}", delete(shelf_delete_handler))
+        .route("/shelves/{shelf_id}/books", get(shelf_books_handler))
+        .route(
+            "/shelves/{shelf_id}/edit",
+            post(shelf_edit_metadata_handler),
+        )
         .route(
             "/shelves/{shelf_id}/books/add",
             post(shelf_add_books_handler),

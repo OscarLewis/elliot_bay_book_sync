@@ -10,8 +10,10 @@ use mongodb::bson::oid::ObjectId;
 use serde::{Deserialize, Serialize};
 pub(crate) use shelf_create::shelf_create_handler;
 pub(crate) use shelf_delete::shelf_delete_handler;
-pub(crate) use shelf_info::{shelf_info_handler, shelves_info_handler};
-pub(crate) use shelf_modify::{shelf_add_books_handler, shelf_remove_books_handler};
+pub(crate) use shelf_info::{shelf_books_handler, shelf_info_handler, shelves_info_handler};
+pub(crate) use shelf_modify::{
+    shelf_add_books_handler, shelf_edit_metadata_handler, shelf_remove_books_handler,
+};
 
 #[derive(Serialize, Deserialize, Clone)]
 pub struct Shelf {
@@ -27,26 +29,17 @@ pub struct Shelf {
     pub modified_at: DateTime<Utc>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 pub struct ShelfDetail {
+    #[serde(rename(deserialize = "_id"))]
     pub id: String,
     pub title: String,
     pub ebbooks_slug: String,
     pub description: Option<String>,
     pub book_ids: Vec<String>,
     pub book_count: usize,
+    #[serde(deserialize_with = "bson_chrono_datetime::deserialize")]
     pub created_ts: DateTime<Utc>,
-    pub modified_at: DateTime<Utc>,
-}
-
-#[derive(Serialize, Deserialize, Clone)]
-pub struct ShelfSummary {
-    #[serde(rename(deserialize = "_id"))]
-    pub id: String,
-    pub title: String,
-    pub ebbooks_slug: String,
-    pub description: Option<String>,
-    pub book_count: i32,
     #[serde(deserialize_with = "bson_chrono_datetime::deserialize")]
     pub modified_at: DateTime<Utc>,
 }
