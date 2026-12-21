@@ -128,12 +128,24 @@ impl SeriesRepository {
         Ok(result.deleted_count)
     }
 
+    /// Every series, alphabetically by name, ignoring a leading "The ".
     pub async fn find_all(&self) -> Result<Vec<Series>, AppError> {
+        let pipeline = vec![
+            doc! { "$addFields": { "sort_name": { "$cond": {
+                "if": { "$regexMatch": { "input": "$name", "regex": "^the ", "options": "i" } },
+                // Skip the 4 characters of "The ".
+                "then": { "$substrCP": ["$name", 4, { "$strLenCP": "$name" }] },
+                "else": "$name",
+            } } } },
+            doc! { "$sort": { "sort_name": 1, "author_name": 1, "_id": 1 } },
+            doc! { "$unset": "sort_name" },
+        ];
+
         Ok(self
             .collection
-            .find(doc! {})
-            .sort(doc! { "name": 1, "author_name": 1, "_id": 1 })
+            .aggregate(pipeline)
             .collation(name_collation())
+            .with_type::<Series>()
             .await?
             .try_collect()
             .await?)
