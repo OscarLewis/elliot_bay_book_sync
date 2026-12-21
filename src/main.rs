@@ -22,6 +22,7 @@ use crate::{
             update_all_authors_metadata_handler, update_author_metadata_handler,
         },
         book::Book,
+        export_book_list_handler,
         kepubify::kepubify_handler,
         library_list_handler, library_ui_download_handler,
         polish::ebook_polish_replace_all_covers_handler,
@@ -211,6 +212,7 @@ pub fn app(state: AppState) -> Router {
         .route("/scan/series", post(scan_series_handler))
         .route("/search", get(search_books))
         .route("/library/info", get(library_info_handler))
+        .route("/library/list/download", get(export_book_list_handler))
         .route("/library/info/recent", get(recent_books_info_handler))
         .route("/library/list", get(library_list_handler))
         .route("/metadata/refresh", post(refresh_metadata_handler))

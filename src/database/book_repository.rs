@@ -608,6 +608,28 @@ impl BookRepository {
 
         Ok(result.modified_count)
     }
+
+    /// Title (or `name` if untitled) and author of every book, sorted by title.
+    pub async fn fetch_titles_and_authors(
+        &self,
+    ) -> Result<Vec<(String, Option<String>)>, AppError> {
+        let mut rows: Vec<(String, Option<String>)> = self
+            .collection
+            .clone_with_type::<Document>()
+            .find(doc! {})
+            .projection(doc! { "_id": 0, "title": 1, "name": 1, "author": 1 })
+            .await?
+            .map_ok(|d| {
+                let title = d.get_str("title").or_else(|_| d.get_str("name"));
+                let author = d.get_str("author").ok().map(str::to_owned);
+                (title.unwrap_or_default().to_owned(), author)
+            })
+            .try_collect()
+            .await?;
+
+        rows.sort_by_cached_key(|(title, _)| title.to_lowercase());
+        Ok(rows)
+    }
 }
 
 #[cfg(test)]
