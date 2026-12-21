@@ -61,6 +61,7 @@ use mongodb::bson::{doc, oid::ObjectId};
 use reqwest::StatusCode;
 use serde::{Deserialize, Serialize};
 use std::{
+    collections::{HashMap, HashSet},
     env,
     net::SocketAddr,
     path::{Path, PathBuf},
@@ -399,6 +400,15 @@ async fn main() -> Result<(), AppError> {
     // let books: Vec<(String, Book)> = db.get_all(DocumentTable::Books)?;
     // debug!(?books, count = books.len(), "All stored books in database");
 
+    // Reconcile images
+    let image_paths = mongodb.books.fetch_image_paths().await?;
+    debug!(images_dir=?config.image_dir, num_images_stored_in_db=image_paths.len(),"Reconciling images");
+
+    let missing = reconcile_images(&config.image_dir, &image_paths).await?;
+    if !missing.is_empty() {
+        mongodb.books.clear_images(&missing).await?;
+    }
+
     // Compile SCSS styles
     debug!("Compiling scss styles");
     compile_scss()?;
@@ -584,6 +594,34 @@ pub async fn refresh_single_book_metadata_handler(
     });
 
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// Deletes unreferenced covers and returns the stored paths whose file is missing.
+async fn reconcile_images(
+    images_dir: &Path,
+    image_paths: &HashSet<String>,
+) -> Result<Vec<String>, AppError> {
+    let mut missing: HashMap<_, _> = image_paths
+        .iter()
+        .filter_map(|p| Some((Path::new(p).file_name()?.to_owned(), p.clone())))
+        .collect();
+
+    let mut entries = tokio::fs::read_dir(images_dir).await?;
+
+    while let Some(entry) = entries.next_entry().await? {
+        // A referenced file is present, so it's neither missing nor an orphan.
+        if missing.remove(&entry.file_name()).is_some() {
+            continue;
+        }
+
+        let path = entry.path();
+        if entry.file_type().await?.is_file() && path.extension().is_some_and(|e| e == "webp") {
+            debug!(?path, "Removing orphaned image");
+            tokio::fs::remove_file(path).await?;
+        }
+    }
+
+    Ok(missing.into_values().collect())
 }
 
 #[cfg(test)]

@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::{collections::HashSet, path::Path};
 
 use crate::{
     error::AppError,
@@ -575,6 +575,38 @@ impl BookRepository {
     ) -> Result<(Vec<Book>, u64), AppError> {
         self.fetch_sorted(query.to_book_filter(), skip, limit, sort)
             .await
+    }
+
+    /// Returns the set of `image_path`s referenced by any book.
+    /// Books with a missing, null or empty path are skipped.
+    pub async fn fetch_image_paths(&self) -> Result<HashSet<String>, AppError> {
+        let paths = self
+            .collection
+            .clone_with_type::<Document>()
+            .find(doc! { "image_path": { "$nin": [null, ""] } })
+            .projection(doc! { "_id": 0, "image_path": 1 })
+            .await?
+            .try_filter_map(|d| async move { Ok(d.get_str("image_path").ok().map(str::to_owned)) })
+            .try_collect()
+            .await?;
+
+        Ok(paths)
+    }
+
+    pub async fn clear_images(&self, image_paths: &[String]) -> Result<u64, AppError> {
+        let result = self
+            .collection
+            .update_many(
+                doc! { "image_path": { "$in": image_paths.to_vec() } },
+                doc! { "$set": {
+                    "image_path": null,
+                    "has_image": false,
+                    "modified_at": bson::DateTime::now(),
+                }},
+            )
+            .await?;
+
+        Ok(result.modified_count)
     }
 }
 
