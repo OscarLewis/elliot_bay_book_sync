@@ -53,6 +53,7 @@ which = "8.0.7"
 imagesize = "0.15.0"
 futures = "0.3.34"
 futures-util = "0.3.34"
+regex = "1.13.2"
 
 [package.metadata.generate-rpm]
 assets = [

@@ -565,6 +565,17 @@ impl BookRepository {
 
         Ok(series)
     }
+
+    pub async fn search(
+        &self,
+        query: &crate::library::search::Query,
+        skip: u64,
+        limit: i64,
+        sort: SortBy,
+    ) -> Result<(Vec<Book>, u64), AppError> {
+        self.fetch_sorted(query.to_book_filter(), skip, limit, sort)
+            .await
+    }
 }
 
 #[cfg(test)]
