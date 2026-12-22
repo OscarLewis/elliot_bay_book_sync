@@ -137,8 +137,8 @@ pub async fn update_metadata(
     let books_needing_images = state.mongodb.books.find_books_needing_images().await?;
 
     extract_and_store_imgs(books_needing_images, state.clone()).await?;
-    scan_authors(state.clone()).await?;
-    scan_series(state).await?;
+    // scan_authors(state.clone()).await?;
+    // scan_series(state).await?;
 
     debug!("Finished metadata refresh");
     Ok(())
