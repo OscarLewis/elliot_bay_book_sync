@@ -208,7 +208,7 @@ pub(crate) async fn run_library_scan(
                 .mark_completed(scan_document_id, added_count, updated_count, skipped_count)
                 .await?;
             // TODO Scan authors here?
-            scan_authors(state).await?;
+            // scan_authors(state).await?;
             Ok(())
         }
         Err(err) => {
