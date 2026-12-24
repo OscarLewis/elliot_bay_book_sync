@@ -21,12 +21,15 @@ use std::fmt::Write;
 use tower::ServiceExt;
 use tower_http::services::ServeFile;
 use tracing::debug;
+mod opds_search;
 mod renderer;
 mod shelf_router;
+pub(crate) use opds_search::{opds_search, opds_search_description};
 pub(crate) use renderer::BookFeed;
 const PAGE_SIZE: i64 = 40;
 const NAV_TYPE: &str = "application/atom+xml;profile=opds-catalog;kind=navigation";
 const ACQ_TYPE: &str = "application/atom+xml;profile=opds-catalog;kind=acquisition";
+const SEARCH_TYPE: &str = "application/opensearchdescription+xml";
 
 /// Same pattern as `kobo_routes`
 /// auth layer is applied last, so every route above it is protected.
@@ -42,6 +45,8 @@ pub fn opds_routes(state: AppState) -> Router<AppState> {
             "/opds/{token}/cover/{book_uuid}/{width}/{height}/{quality}/{is_greyscale}",
             get(image_handler_with_quality),
         )
+        .route("/opds/{token}/search.xml", get(opds_search_description))
+        .route("/opds/{token}/search/{query}", get(opds_search))
         .route_layer(middleware::from_fn_with_state(state, sync_auth_middleware))
 }
 
@@ -68,7 +73,7 @@ async fn subscribed_book_ids(
 }
 
 #[derive(Deserialize)]
-struct PageParams {
+pub(crate) struct PageParams {
     page: Option<u64>,
     #[serde(default)]
     sort: SortBy,
@@ -111,11 +116,13 @@ fn feed_header(
 <author><name>ebbooks</name></author>
 <link rel="self" href="{}" type="{kind}"/>
 <link rel="start" href="{}" type="{NAV_TYPE}"/>
+<link rel="search" href="{}/search.xml" type="{SEARCH_TYPE}"/>
 "#,
         esc(id),
         esc(title),
         Utc::now().to_rfc3339(),
         esc(self_href),
+        esc(start_href),
         esc(start_href),
     );
 }
